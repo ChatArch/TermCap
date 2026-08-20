@@ -7,6 +7,7 @@ Only implemented commands are listed here. Planned capabilities stay out of the 
 ```text
 termcap
 ├── record [OUTPUT_PATH]       # Capture a PTY session as asciicast v2
+├── exec [OPTIONS] -- COMMAND  # Run a command while saving recording/media output
 ├── replay INPUT_FILE          # Replay a CAST in the current terminal
 ├── render INPUT [OUTPUT]      # CAST→SVG/GIF or SVG→GIF
 ├── svg2gif INPUT [OUTPUT]     # Dedicated SVG→GIF entry point
@@ -25,6 +26,13 @@ termcap record [OUTPUT_PATH]
 ├── -c, --command TEXT         # Defaults to $SHELL
 └── -g, --geometry WIDTHxHEIGHT
 
+termcap exec [OPTIONS] -- COMMAND [ARGS...]
+├── -o, --output PATH          # CAST output path
+├── -g, --geometry WIDTHxHEIGHT
+├── --render [svg|gif]         # Render after the command exits
+├── --media-output PATH        # SVG/GIF output path; suffix can infer format
+└── -t, --template TEXT        # SVG template to use when rendering
+
 termcap replay INPUT_FILE
 ├── -s, --speed FLOAT
 └── -i, --idle-time-limit FLOAT
@@ -32,6 +40,8 @@ termcap replay INPUT_FILE
 
 - `record` uses the current terminal size by default; set geometry explicitly for compact demos.
 - `record -c` continues draining the PTY after stdin EOF, so short commands do not produce header-only CAST files.
+- `exec` propagates the child exit code; capture multi-step flows through an entry point such as `bash scripts/flow.sh`.
+- `exec --media-output demo.svg` infers `--render svg` from the suffix.
 - `replay --idle-time-limit` compresses long periods without output.
 
 ## Rendering and GIF

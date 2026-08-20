@@ -52,6 +52,7 @@ TermCap records Unix terminal sessions as asciicast v2 streams and renders them 
 |---|---|---|
 | Capture an interactive shell | `termcap record demo.cast -g 80x20` | [Quick start](quickstart.md) |
 | Capture one command | `termcap record demo.cast -c "python demo.py"` | [Capture and rendering](rendering.md) |
+| Run and capture like a wrapper | `termcap exec --media-output demo.svg -- python demo.py` | [Quick start](quickstart.md#command-wrapper-capture) |
 | Convert CAST to SVG | `termcap render demo.cast demo.svg` | [CAST → SVG](rendering.md#cast-to-svg) |
 | Convert CAST directly to GIF | `termcap render demo.cast demo.gif --format gif` | [CAST → GIF](rendering.md#cast-to-gif) |
 | Convert an existing SVG to GIF | `termcap svg2gif demo.svg demo.gif` | [SVG → GIF](rendering.md#svg-to-gif) |
@@ -72,6 +73,7 @@ termcap render demo.cast demo.gif --format gif
 ## Current capabilities
 
 - asciicast v2 capture and replay
+- `exec` wrapper for running the original command, saving CAST, optionally rendering SVG/GIF, and propagating the exit code
 - ANSI/256-color, wide-character, cursor, and text-style rendering
 - template-based SVG animations and still SVG frames
 - CAST → GIF and SVG → GIF

@@ -48,6 +48,25 @@ termcap svg2gif \
 
 生成结果应为 `623x217`；当前 GIF 为 9 帧，总时长约 `3.16s`。中间 `.cast` 是构建输入，不提交到文档资产目录。
 
+## Exec wrapper 示例 { #exec-wrapper }
+
+`termcap exec` 适合把一次命令执行当作可回放证据保存：
+
+```bash
+termcap exec -g 96x16 \
+  -o termcap-exec-demo.cast \
+  --media-output docs/assets/examples/termcap-exec.svg \
+  -- bash scripts/termcap_exec_demo.sh
+```
+
+<p align="center">
+  <a href="../assets/examples/termcap-exec.svg">
+    <img src="../assets/examples/termcap-exec.svg" width="100%" alt="TermCap exec 命令包装录制示例">
+  </a>
+</p>
+
+这个入口不替代真实权限沙箱；它的职责是以 PTY 形式运行原命令、保留输出时间线、渲染媒体，并把子命令 exit code 传回给外层流程。
+
 ## 模板画廊
 
 ### TermCap 命令行会话（window_frame_js）

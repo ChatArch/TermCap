@@ -7,6 +7,7 @@
 ```text
 termcap
 ├── record [OUTPUT_PATH]       # 录制 PTY 会话为 asciicast v2
+├── exec [OPTIONS] -- COMMAND  # 执行命令并同步保存录制/媒体产物
 ├── replay INPUT_FILE          # 在当前终端重放 CAST
 ├── render INPUT [OUTPUT]      # CAST→SVG/GIF，或 SVG→GIF
 ├── svg2gif INPUT [OUTPUT]     # 独立 SVG→GIF 入口
@@ -25,6 +26,13 @@ termcap record [OUTPUT_PATH]
 ├── -c, --command TEXT         # 默认 $SHELL
 └── -g, --geometry WIDTHxHEIGHT
 
+termcap exec [OPTIONS] -- COMMAND [ARGS...]
+├── -o, --output PATH          # CAST 输出路径
+├── -g, --geometry WIDTHxHEIGHT
+├── --render [svg|gif]         # 命令退出后同步渲染
+├── --media-output PATH        # SVG/GIF 输出路径；可通过后缀推断格式
+└── -t, --template TEXT        # 渲染时使用的 SVG 模板
+
 termcap replay INPUT_FILE
 ├── -s, --speed FLOAT
 └── -i, --idle-time-limit FLOAT
@@ -32,6 +40,8 @@ termcap replay INPUT_FILE
 
 - `record` 默认读取当前终端尺寸；短演示建议显式设置 geometry。
 - `record -c` 会在 stdin EOF 后继续 drain PTY，避免短命令生成只有 header 的空 CAST。
+- `exec` 会透传子命令 exit code；脚本/多步操作应通过 `bash scripts/flow.sh` 这类入口录制。
+- `exec --media-output demo.svg` 会按后缀自动推断 `--render svg`。
 - `replay --idle-time-limit` 可以压缩长时间无输出的等待。
 
 ## 渲染与 GIF

@@ -52,6 +52,7 @@ TermCap 将 Unix 终端会话录制为 asciicast v2，并渲染为可独立分�
 |---|---|---|
 | 录制交互式 shell | `termcap record demo.cast -g 80x20` | [快速开始](quickstart.md) |
 | 录制单条命令 | `termcap record demo.cast -c "python demo.py"` | [录制与渲染](rendering.md) |
+| 像 wrapper 一样执行并录制 | `termcap exec --media-output demo.svg -- python demo.py` | [快速开始](quickstart.md#command-wrapper-capture) |
 | CAST 转 SVG | `termcap render demo.cast demo.svg` | [CAST → SVG](rendering.md#cast-to-svg) |
 | CAST 直接转 GIF | `termcap render demo.cast demo.gif --format gif` | [CAST → GIF](rendering.md#cast-to-gif) |
 | 已有 SVG 转 GIF | `termcap svg2gif demo.svg demo.gif` | [SVG → GIF](rendering.md#svg-to-gif) |
@@ -72,6 +73,7 @@ termcap render demo.cast demo.gif --format gif
 ## 当前能力
 
 - asciicast v2 录制与重放
+- `exec` wrapper：执行原命令、保存 CAST、按需渲染 SVG/GIF，并透传 exit code
 - ANSI/256 色、宽字符、光标和文本样式渲染
 - 模板化 SVG 动画与静态 SVG 帧
 - CAST → GIF 与 SVG → GIF

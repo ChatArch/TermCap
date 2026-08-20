@@ -5,6 +5,7 @@
 | 能力 | 状态 | 契约 |
 |---|---|---|
 | PTY 录制 | 已实现 | 输出 asciicast v2，支持交互 shell 和 `-c` 单命令 |
+| Exec wrapper | 已实现 | `termcap exec -- <command>` 执行原命令、保存 CAST/媒体产物并透传 exit code |
 | CAST 重放 | 已实现 | 支持速度和 idle 上限 |
 | 终端状态重建 | 已实现 | 基于 `pyte`，保留 ANSI 样式、光标和宽字符 |
 | SVG 动画 | 已实现 | 稳定 DOM ID、离散 CSS 关键帧、模板化 UI |
@@ -19,6 +20,7 @@
 
 - 不默认裁剪终端内部行；geometry 是录制契约的一部分。
 - 不为未实现能力保留假 CLI 选项。
+- `termcap exec` 记录真实 PTY 行为并透传 exit code，但不声明额外权限隔离。
 - GIF 输出默认无限循环，`--loop 0`。
 - `--speed 1.0` 保持录制时间；速度变化只调整输出帧时长。
 - 浏览器驱动缓存在用户 cache 目录，不写入项目仓库。

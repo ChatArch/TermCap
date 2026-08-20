@@ -10,6 +10,10 @@
 
     Use `-c` for scripts, tests, or one-shot commands. Capture ends when the command exits.
 
+-   **Command-wrapper capture**
+
+    Use `termcap exec -- <command>` as a sandbox-like wrapper that runs the command and saves CAST/SVG/GIF output.
+
 -   **Media export**
 
     Render one `.cast` file as SVG, GIF, or a directory of still SVG frames.
@@ -68,6 +72,29 @@ termcap record tests.cast -g 100x24 -c "python -m pytest -q"
 ```
 
 Command mode keeps reading the PTY until the child exits and drains buffered output, including short-lived commands.
+
+### Command-wrapper capture { #command-wrapper-capture }
+
+When you want TermCap to sit in front of the original command like `codex exec` or a sandbox wrapper, use `exec`:
+
+```bash
+termcap exec -g 96x16 \
+  -o hello.cast \
+  --media-output hello.svg \
+  -- python3 -c 'print("hello from termcap exec")'
+```
+
+`exec` runs the command after `--`, saves the `.cast`, and renders SVG/GIF when `--media-output` or `--render` is provided. The child exit code becomes the `termcap exec` exit code, so CI and agent pipelines can still detect failures.
+
+For multi-step flows, put the steps in a script and capture the script entry point:
+
+```bash
+termcap exec -g 100x20 \
+  --media-output workflow.svg \
+  -- bash scripts/demo-workflow.sh
+```
+
+The script can control `sleep` intervals, checkpoints, and commands. TermCap records the real PTY behavior; it does not claim extra process isolation or permission sandboxing.
 
 ## Replay a CAST
 

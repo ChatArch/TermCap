@@ -5,6 +5,8 @@
 ## SYNOPSIS
 **termcap record** [output_path] [-c COMMAND] [-g GEOMETRY] [-h]
 
+**termcap exec** [OPTIONS] -- COMMAND [ARGS...]
+
 **termcap render** *input_file* [output_path] [-D DELAY] [-m MIN_DURATION] [-M MAX_DURATION] [-s] [-t TEMPLATE] [--help]
 
 **termcap** [output_path] [-c COMMAND] [-D DELAY] [-g GEOMETRY] [-m MIN_DURATION] [-M MAX_DURATION] [-s] [-t TEMPLATE] [--help]
@@ -22,6 +24,9 @@ Record a terminal session in asciicast v2 format. The recording is a text file w
 contains timing information as well as what was displayed on the screen during the
 terminal session. It may be edited to alter the timing of the recording or the information
 displayed on the screen of the terminal.
+
+##### termcap exec
+Run the command after `--` while saving an asciicast v2 recording. When `--media-output` or `--render` is provided, TermCap renders SVG/GIF after the command exits and returns the child exit code as the `termcap exec` exit code.
 
 ##### termcap render
 Render an animated SVG from a recording in asciicast v1 or v2 format. This allows
@@ -111,6 +116,11 @@ termcap -g 80x24 animation.svg
 Record a terminal session in asciicast v2 format:
 ```
 termcap record recording.cast
+```
+
+Run a command like a wrapper while capturing and rendering SVG:
+```
+termcap exec -g 96x16 --media-output hello.svg -- python3 -c 'print("hello")'
 ```
 
 Render an SVG animation from a recording in asciicast format

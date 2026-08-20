@@ -48,6 +48,25 @@ Deterministically sampled from the same SVG timeline for pages that cannot play 
 
 The expected output size is `623x217`; the current GIF has 9 encoded frames and lasts about `3.16s`. The intermediate `.cast` file is a build input and is not committed as a documentation asset.
 
+## Exec wrapper example { #exec-wrapper }
+
+`termcap exec` is useful when one command run should become replayable evidence:
+
+```bash
+termcap exec -g 96x16 \
+  -o termcap-exec-demo.cast \
+  --media-output docs/assets/examples/termcap-exec.svg \
+  -- bash scripts/termcap_exec_demo.sh
+```
+
+<p align="center">
+  <a href="../../assets/examples/termcap-exec.svg">
+    <img src="../../assets/examples/termcap-exec.svg" width="100%" alt="TermCap exec command-wrapper example">
+  </a>
+</p>
+
+This command does not replace a real permission sandbox. Its job is to run the original command in a PTY, preserve the output timeline, render media, and pass the child exit code back to the outer workflow.
+
 ## Template gallery
 
 ### TermCap command-line session (window_frame_js)

@@ -32,7 +32,16 @@ TermCap 将终端媒体处理拆成三层：PTY 录制、终端状态重建、�
 - 使用增量 UTF-8 decoder，避免多字节字符跨 chunk 时损坏；
 - 保留 ANSI 控制序列、颜色和光标移动；
 - stdin EOF 后停止轮询 stdin，但继续读取 PTY；
-- 子进程退出后 drain PTY 到 EOF/EIO，避免丢失最后一段输出。
+- 子进程退出后 drain PTY 到 EOF/EIO，避免丢失最后一段输出；
+- 子进程 exit code 通过 recorder 返回给 `termcap exec`，因此包装录制不会隐藏命令失败。
+
+`termcap exec` 复用同一层录制能力，但入口从“录制文件优先”改成“执行命令优先”：
+
+```bash
+termcap exec --media-output demo.svg -- python demo.py
+```
+
+这会按顺序完成：运行原命令、写出 `.cast`、按需渲染 SVG/GIF、返回原命令 exit code。多步骤和间隔由外层脚本表达，例如 `bash scripts/workflow.sh`；TermCap 负责忠实记录 PTY，不额外声明进程隔离。
 
 ## CAST → SVG { #cast-to-svg }
 

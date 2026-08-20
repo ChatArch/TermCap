@@ -10,6 +10,10 @@
 
     使用 `-c` 录制脚本、测试或一次性命令，命令退出后自动结束。
 
+-   **命令包装录制**
+
+    使用 `termcap exec -- <command>` 像 sandbox wrapper 一样运行原命令，并自动保存 CAST/SVG/GIF。
+
 -   **媒体导出**
 
     同一个 `.cast` 可以输出 SVG、GIF 或静态 SVG 帧。
@@ -68,6 +72,29 @@ termcap record tests.cast -g 100x24 -c "python -m pytest -q"
 ```
 
 `-c` 模式会继续读取 PTY 直到子进程退出并把剩余输出 drain 完成，适合短命令和自动化验收。
+
+### 命令包装录制 { #command-wrapper-capture }
+
+如果希望像 `codex exec` 或 sandbox wrapper 一样把 TermCap 放在原命令前面，用 `exec`：
+
+```bash
+termcap exec -g 96x16 \
+  -o hello.cast \
+  --media-output hello.svg \
+  -- python3 -c 'print("hello from termcap exec")'
+```
+
+`exec` 会运行 `--` 后面的原命令，保存 `.cast`，并在指定 `--media-output` 或 `--render` 时同步渲染 SVG/GIF。子命令的 exit code 会原样作为 `termcap exec` 的 exit code，方便 CI 或 agent 流水线判断成败。
+
+多步操作可以先写成脚本，再录制脚本入口：
+
+```bash
+termcap exec -g 100x20 \
+  --media-output workflow.svg \
+  -- bash scripts/demo-workflow.sh
+```
+
+脚本内部可自由安排 `sleep` 间隔、检查点和多条命令；TermCap 当前只记录真实 PTY 行为，不声明额外隔离或权限沙箱。
 
 ## 重放 CAST
 

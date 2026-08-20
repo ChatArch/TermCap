@@ -15,6 +15,7 @@ TermCap is a Python terminal capture and rendering tool. It records PTY sessions
 ## Core capabilities
 
 - interactive shell and single-command PTY capture
+- `exec` wrapper that runs the original command, saves CAST, and can render SVG/GIF directly
 - asciinema-compatible `.cast` files
 - ANSI color, cursor, text-style, and wide-character rendering
 - template-based SVG animation with 16 built-in themes
@@ -53,6 +54,12 @@ Capture one command:
 
 ```bash
 termcap record tests.cast -g 100x24 -c "python -m pytest -q"
+```
+
+Run a command like a wrapper while capturing and rendering SVG:
+
+```bash
+termcap exec -g 96x16 --media-output hello.svg -- python3 -c 'print("hello")'
 ```
 
 Convert an existing SVG:

@@ -32,7 +32,16 @@ The recorder:
 - uses an incremental UTF-8 decoder so multibyte characters survive chunk boundaries;
 - preserves ANSI control sequences, colors, and cursor movement;
 - stops polling stdin after EOF while continuing to read the PTY;
-- drains the PTY through EOF/EIO after the child exits so final output is not lost.
+- drains the PTY through EOF/EIO after the child exits so final output is not lost;
+- returns the child exit code to `termcap exec`, so wrapper capture does not hide command failures.
+
+`termcap exec` reuses the same capture layer but makes command execution the primary entry point:
+
+```bash
+termcap exec --media-output demo.svg -- python demo.py
+```
+
+It runs the original command, writes `.cast`, optionally renders SVG/GIF, and returns the original exit code. Multi-step flows and intervals belong in the outer script, for example `bash scripts/workflow.sh`; TermCap records the PTY faithfully without claiming extra process isolation.
 
 ## CAST → SVG { #cast-to-svg }
 

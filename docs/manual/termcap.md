@@ -5,6 +5,8 @@
 ## 概要
 **termcap record** [output_path] [-c COMMAND] [-g GEOMETRY] [-h]
 
+**termcap exec** [OPTIONS] -- COMMAND [ARGS...]
+
 **termcap render** *input_file* [output_path] [-D DELAY] [-m MIN_DURATION] [-M MAX_DURATION] [-s] [-t TEMPLATE] [--help]
 
 **termcap** [output_path] [-c COMMAND] [-D DELAY] [-g GEOMETRY] [-m MIN_DURATION] [-M MAX_DURATION] [-s] [-t TEMPLATE] [--help]
@@ -17,6 +19,9 @@ termcap 的默认行为是渲染 shell 会话的 SVG 动画。如果没有提供
 
 ##### termcap record
 以 asciicast v2 格式录制终端会话。录制文件是一个文本文件，包含时间信息以及终端会话期间屏幕上显示的内容。可以编辑它来更改录制的时间或终端屏幕上显示的信息。
+
+##### termcap exec
+执行 `--` 后面的原命令，同时保存 asciicast v2 录制文件。指定 `--media-output` 或 `--render` 时，会在命令退出后同步渲染 SVG/GIF，并把子命令 exit code 作为 `termcap exec` 的 exit code 返回。
 
 ##### termcap render
 从 asciicast v1 或 v2 格式的录制文件渲染动画 SVG。这允许以 SVG 格式渲染使用 asciinema 制作的任何录制。也可以渲染静止帧。
@@ -84,6 +89,11 @@ termcap -g 80x24 animation.svg
 以 asciicast v2 格式录制终端会话：
 ```
 termcap record recording.cast
+```
+
+像命令包装器一样执行并录制，同时输出 SVG：
+```
+termcap exec -g 96x16 --media-output hello.svg -- python3 -c 'print("hello")'
 ```
 
 从 asciicast 格式的录制文件渲染 SVG 动画：

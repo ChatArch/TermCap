@@ -1,4 +1,5 @@
 """Core recording logic"""
+import errno
 import os
 import pty
 import select
@@ -11,41 +12,56 @@ from typing import Iterator, List, Union
 
 from termcap.parser.asciicast import AsciiCastV2Header, AsciiCastV2Event
 
+
+def status_to_exit_code(status: int) -> int:
+    """Convert an os.waitpid status into a shell-style exit code."""
+    if os.WIFEXITED(status):
+        return os.WEXITSTATUS(status)
+    if os.WIFSIGNALED(status):
+        return 128 + os.WTERMSIG(status)
+    return 1
+
 def record_session(
     process_args: List[str],
     columns: int,
     lines: int,
     input_fileno: int,
-    output_fileno: int
+    output_fileno: int,
 ) -> Iterator[Union[AsciiCastV2Header, AsciiCastV2Event]]:
-    """Record a terminal session"""
-    
+    """Record a terminal session and return the child exit code."""
+
     # Yield the header first
     yield AsciiCastV2Header(
         version=2,
         width=columns,
         height=lines,
-        timestamp=int(time.time())
+        timestamp=int(time.time()),
     )
 
     pid, master_fd = pty.fork()
-    
+
     if pid == 0:
         # Child process
-        os.execvp(process_args[0], process_args)
-        
+        try:
+            os.execvp(process_args[0], process_args)
+        except OSError as exc:
+            message = f"termcap: failed to exec {process_args[0]!r}: {exc.strerror}\n"
+            os.write(2, message.encode("utf-8", errors="replace"))
+            os._exit(127 if exc.errno == errno.ENOENT else 126)
+
     # Parent process
     # Set terminal size for the PTY
     winsize = struct.pack("HHHH", lines, columns, 0, 0)
     fcntl.ioctl(master_fd, termios.TIOCSWINSZ, winsize)
-    
+
     # Use incremental decoder to handle multi-byte characters split across chunks
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-    
+
     start_time = time.time()
     stdin_open = True
     master_open = True
     child_exited = False
+    child_status = None
 
     try:
         while master_open:
@@ -95,11 +111,13 @@ def record_session(
 
             if not child_exited:
                 try:
-                    waited_pid, _ = os.waitpid(pid, os.WNOHANG)
+                    waited_pid, status = os.waitpid(pid, os.WNOHANG)
                 except ChildProcessError:
                     child_exited = True
                 else:
-                    child_exited = waited_pid == pid
+                    if waited_pid == pid:
+                        child_exited = True
+                        child_status = status
 
             # Do not break when the child exits: the PTY may still contain its
             # final output. The loop ends only after master_fd reaches EOF/EIO.
@@ -107,7 +125,7 @@ def record_session(
         os.close(master_fd)
         if not child_exited:
             try:
-                os.waitpid(pid, 0)
+                _, child_status = os.waitpid(pid, 0)
             except (ChildProcessError, OSError):
                 pass
 
@@ -118,3 +136,5 @@ def record_session(
                 event_type="o",
                 event_data=remaining,
             )
+
+    return status_to_exit_code(child_status) if child_status is not None else 0

@@ -15,6 +15,7 @@ TermCap 是一个 Python 终端录制与渲染工具：把 PTY 会话保存为 a
 ## 核心能力
 
 - 交互 shell 与单命令 PTY 录制
+- `exec` wrapper：运行原命令时自动保存 CAST，并可直接渲染 SVG/GIF
 - 兼容 asciinema 的 `.cast` 格式
 - ANSI 颜色、光标、文本样式和宽字符渲染
 - 模板化 SVG 动画与 16 套内置主题
@@ -53,6 +54,12 @@ termcap render demo.cast demo.gif --format gif
 
 ```bash
 termcap record tests.cast -g 100x24 -c "python -m pytest -q"
+```
+
+像命令 wrapper 一样执行并录制，同时渲染 SVG：
+
+```bash
+termcap exec -g 96x16 --media-output hello.svg -- python3 -c 'print("hello")'
 ```
 
 已有 SVG 转 GIF：

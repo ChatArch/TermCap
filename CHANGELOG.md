@@ -2,6 +2,19 @@
 
 本文档记录 TermCap 的用户可见变更。
 
+## 0.2.3 — 2026-08-20
+
+### 新增
+
+- 新增 `termcap exec -- <command>` 命令包装入口：运行原命令、保存 asciicast v2，并可通过 `--render` 或 `--media-output` 同步导出 SVG/GIF。
+- `termcap exec` 会透传子命令 exit code，便于 CI、agent 流水线和脚本验收直接判断成败。
+- 新增 exec wrapper 示例 SVG，并在 README、MkDocs 首页、快速开始、示例、CLI 树、能力边界、录制与渲染说明和手册页同步中英文文档。
+
+### 修复
+
+- 录制器现在会把子进程退出状态返回给调用方。
+- 子进程 `execvp` 失败时返回 127/126，避免错误路径落入父进程录制逻辑。
+
 ## 0.2.2 — 2026-07-31
 
 ### 文档
