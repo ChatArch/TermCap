@@ -17,12 +17,14 @@
 <a id=__codelineno-1-7 name=__codelineno-1-7 href=#__codelineno-1-7></a>├── -g, --geometry WIDTHxHEIGHT
 <a id=__codelineno-1-8 name=__codelineno-1-8 href=#__codelineno-1-8></a>├── --render [svg|gif]         # 命令退出后同步渲染
 <a id=__codelineno-1-9 name=__codelineno-1-9 href=#__codelineno-1-9></a>├── --media-output PATH        # SVG/GIF 输出路径；可通过后缀推断格式
-<a id=__codelineno-1-10 name=__codelineno-1-10 href=#__codelineno-1-10></a>└── -t, --template TEXT        # 渲染时使用的 SVG 模板
-<a id=__codelineno-1-11 name=__codelineno-1-11 href=#__codelineno-1-11></a>
-<a id=__codelineno-1-12 name=__codelineno-1-12 href=#__codelineno-1-12></a>termcap replay INPUT_FILE
-<a id=__codelineno-1-13 name=__codelineno-1-13 href=#__codelineno-1-13></a>├── -s, --speed FLOAT
-<a id=__codelineno-1-14 name=__codelineno-1-14 href=#__codelineno-1-14></a>└── -i, --idle-time-limit FLOAT
-</code></pre></div> <ul> <li><code>record</code> 默认读取当前终端尺寸；短演示建议显式设置 geometry。</li> <li><code>record -c</code> 会在 stdin EOF 后继续 drain PTY，避免短命令生成只有 header 的空 CAST。</li> <li><code>exec</code> 会透传子命令 exit code；脚本/多步操作应通过 <code>bash scripts/flow.sh</code> 这类入口录制。</li> <li><code>exec --media-output demo.svg</code> 会按后缀自动推断 <code>--render svg</code>。</li> <li><code>replay --idle-time-limit</code> 可以压缩长时间无输出的等待。</li> </ul> <h2 id=gif>渲染与 GIF<a class=headerlink href=#gif title="Permanent link">&para;</a></h2> <div class=highlight><pre><span></span><code><a id=__codelineno-2-1 name=__codelineno-2-1 href=#__codelineno-2-1></a>termcap render INPUT [OUTPUT]
+<a id=__codelineno-1-10 name=__codelineno-1-10 href=#__codelineno-1-10></a>├── --env-script PATH          # 执行前 source 的脚本；可重复
+<a id=__codelineno-1-11 name=__codelineno-1-11 href=#__codelineno-1-11></a>├── --no-env-script            # 禁用 ChatEnv/config/ChatArch 默认入口
+<a id=__codelineno-1-12 name=__codelineno-1-12 href=#__codelineno-1-12></a>└── -t, --template TEXT        # 渲染时使用的 SVG 模板
+<a id=__codelineno-1-13 name=__codelineno-1-13 href=#__codelineno-1-13></a>
+<a id=__codelineno-1-14 name=__codelineno-1-14 href=#__codelineno-1-14></a>termcap replay INPUT_FILE
+<a id=__codelineno-1-15 name=__codelineno-1-15 href=#__codelineno-1-15></a>├── -s, --speed FLOAT
+<a id=__codelineno-1-16 name=__codelineno-1-16 href=#__codelineno-1-16></a>└── -i, --idle-time-limit FLOAT
+</code></pre></div> <ul> <li><code>record</code> 默认读取当前终端尺寸；短演示建议显式设置 geometry。</li> <li><code>record -c</code> 会在 stdin EOF 后继续 drain PTY，避免短命令生成只有 header 的空 CAST。</li> <li><code>exec</code> 会透传子命令 exit code；脚本/多步操作应通过 <code>bash scripts/flow.sh</code> 这类入口录制。</li> <li><code>exec</code> 默认按 ChatEnv 读取 <code>TERMCAP_EXEC_ENV_SCRIPTS</code>，否则自动 source <code>$CHATARCH_HOME/config/termcap/exec-env.sh</code> 和 <code>exec-env.d/*.sh</code>。</li> <li><code>exec --env-script script.sh</code> 可指定一次性入口；<code>--no-env-script</code> 可禁用默认入口。</li> <li><code>exec --media-output demo.svg</code> 会按后缀自动推断 <code>--render svg</code>。</li> <li><code>replay --idle-time-limit</code> 可以压缩长时间无输出的等待。</li> </ul> <h2 id=gif>渲染与 GIF<a class=headerlink href=#gif title="Permanent link">&para;</a></h2> <div class=highlight><pre><span></span><code><a id=__codelineno-2-1 name=__codelineno-2-1 href=#__codelineno-2-1></a>termcap render INPUT [OUTPUT]
 <a id=__codelineno-2-2 name=__codelineno-2-2 href=#__codelineno-2-2></a>├── --format [svg|gif]
 <a id=__codelineno-2-3 name=__codelineno-2-3 href=#__codelineno-2-3></a>├── -D, --loop-delay INTEGER
 <a id=__codelineno-2-4 name=__codelineno-2-4 href=#__codelineno-2-4></a>├── -m, --min-duration INTEGER
