@@ -22,7 +22,7 @@
 
 ## 安装
 
-TermCap 支持 Linux、macOS 和 BSD，需要 Python 3.8 或更高版本。GIF 导出还需要本机可用的 Google Chrome；ChromeDriver 由工具首次运行时准备并缓存。
+TermCap 支持 Linux、macOS 和 BSD，需要 Python 3.10 或更高版本。GIF 导出还需要本机可用的 Google Chrome；ChromeDriver 由工具首次运行时准备并缓存。
 
 ```bash
 python -m pip install termcap
@@ -85,6 +85,36 @@ termcap exec -g 96x16 \
 ```
 
 `exec` 会运行 `--` 后面的原命令，保存 `.cast`，并在指定 `--media-output` 或 `--render` 时同步渲染 SVG/GIF。子命令的 exit code 会原样作为 `termcap exec` 的 exit code，方便 CI 或 agent 流水线判断成败。
+
+### 默认执行环境入口
+
+TermCap 是 Chat 系列项目，默认执行环境按 ChatEnv 管理。安装 TermCap 后会注册 `termcap` 配置类型，可以把需要提前 source 的脚本写进 ChatEnv active profile：
+
+```bash
+chatenv init -t termcap
+chatenv set TERMCAP_EXEC_ENV_SCRIPTS='~/.nvm/nvm.sh:~/.local/bin/team-env.sh'
+```
+
+`TERMCAP_EXEC_ENV_SCRIPTS` 使用系统 path separator；Linux/macOS 下是 `:`。如果只需要一个兼容旧入口，也可以设置 `TERMCAP_EXEC_ENV_SCRIPT`。
+
+同时保留一个 ChatArch 约定入口，不需要写 ChatEnv 也能生效：
+
+```text
+$CHATARCH_HOME/config/termcap/exec-env.sh
+$CHATARCH_HOME/config/termcap/exec-env.d/*.sh
+```
+
+`termcap exec` 会按顺序 source `exec-env.sh`，再按文件名排序 source `exec-env.d/*.sh`。如果某次执行不想加载默认入口：
+
+```bash
+termcap exec --no-env-script -- pwd
+```
+
+临时指定脚本可以重复使用 `--env-script`：
+
+```bash
+termcap exec --env-script ~/.nvm/nvm.sh --env-script ./project-env.sh -- node -v
+```
 
 多步操作可以先写成脚本，再录制脚本入口：
 

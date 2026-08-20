@@ -31,6 +31,8 @@ termcap exec [OPTIONS] -- COMMAND [ARGS...]
 ├── -g, --geometry WIDTHxHEIGHT
 ├── --render [svg|gif]         # 命令退出后同步渲染
 ├── --media-output PATH        # SVG/GIF 输出路径；可通过后缀推断格式
+├── --env-script PATH          # 执行前 source 的脚本；可重复
+├── --no-env-script            # 禁用 ChatEnv/config/ChatArch 默认入口
 └── -t, --template TEXT        # 渲染时使用的 SVG 模板
 
 termcap replay INPUT_FILE
@@ -41,6 +43,8 @@ termcap replay INPUT_FILE
 - `record` 默认读取当前终端尺寸；短演示建议显式设置 geometry。
 - `record -c` 会在 stdin EOF 后继续 drain PTY，避免短命令生成只有 header 的空 CAST。
 - `exec` 会透传子命令 exit code；脚本/多步操作应通过 `bash scripts/flow.sh` 这类入口录制。
+- `exec` 默认按 ChatEnv 读取 `TERMCAP_EXEC_ENV_SCRIPTS`，否则自动 source `$CHATARCH_HOME/config/termcap/exec-env.sh` 和 `exec-env.d/*.sh`。
+- `exec --env-script script.sh` 可指定一次性入口；`--no-env-script` 可禁用默认入口。
 - `exec --media-output demo.svg` 会按后缀自动推断 `--render svg`。
 - `replay --idle-time-limit` 可以压缩长时间无输出的等待。
 

@@ -6,6 +6,7 @@
 |---|---|---|
 | PTY capture | Implemented | Writes asciicast v2 from interactive shells and `-c` commands |
 | Exec wrapper | Implemented | `termcap exec -- <command>` runs the original command, saves CAST/media output, and propagates the exit code |
+| ChatEnv integration | Implemented | Registers a `termcap` schema and supports `TERMCAP_EXEC_ENV_SCRIPTS` for the default source list |
 | CAST replay | Implemented | Supports playback speed and idle-time caps |
 | Terminal-state reconstruction | Implemented | Uses `pyte` and preserves ANSI styles, cursor state, and wide characters |
 | SVG animation | Implemented | Stable DOM IDs, discrete CSS keyframes, and template-based UI |
@@ -21,6 +22,7 @@
 - Terminal rows are not trimmed automatically; geometry is part of the capture contract.
 - Unimplemented capabilities are not advertised as placeholder CLI options.
 - `termcap exec` records real PTY behavior and propagates exit codes, but it does not claim extra permission isolation.
+- Default execution-environment sources are resolved in this order: CLI `--env-script`, system env, ChatEnv active profile, TermCap config, ChatArch convention entry.
 - GIF output loops forever by default with `--loop 0`.
 - `--speed 1.0` preserves recorded time; speed changes affect output frame delays.
 - Browser drivers are cached in the user cache directory rather than the repository.

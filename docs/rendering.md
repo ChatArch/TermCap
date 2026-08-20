@@ -43,6 +43,8 @@ termcap exec --media-output demo.svg -- python demo.py
 
 这会按顺序完成：运行原命令、写出 `.cast`、按需渲染 SVG/GIF、返回原命令 exit code。多步骤和间隔由外层脚本表达，例如 `bash scripts/workflow.sh`；TermCap 负责忠实记录 PTY，不额外声明进程隔离。
 
+执行前默认环境可由 ChatEnv 管理：`TERMCAP_EXEC_ENV_SCRIPTS` 是需要 source 的脚本列表（POSIX 下用 `:` 分隔）。如果没有显式配置，TermCap 还会尝试 ChatArch 约定入口 `$CHATARCH_HOME/config/termcap/exec-env.sh` 与 `exec-env.d/*.sh`。
+
 ## CAST → SVG { #cast-to-svg }
 
 ```bash

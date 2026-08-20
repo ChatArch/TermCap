@@ -43,6 +43,8 @@ termcap exec --media-output demo.svg -- python demo.py
 
 It runs the original command, writes `.cast`, optionally renders SVG/GIF, and returns the original exit code. Multi-step flows and intervals belong in the outer script, for example `bash scripts/workflow.sh`; TermCap records the PTY faithfully without claiming extra process isolation.
 
+The default environment before execution can be managed by ChatEnv: `TERMCAP_EXEC_ENV_SCRIPTS` is the list of scripts to source (`:`-separated on POSIX). When nothing is configured explicitly, TermCap also tries the ChatArch convention entry `$CHATARCH_HOME/config/termcap/exec-env.sh` and `exec-env.d/*.sh`.
+
 ## CAST → SVG { #cast-to-svg }
 
 ```bash

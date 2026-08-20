@@ -11,6 +11,7 @@ from rich.console import Console
 from rich.panel import Panel
 
 from termcap.commands.common import get_default_settings
+from termcap.config import get_config_manager
 from termcap.gif_converter import convert_cast_to_gif
 from termcap.parser.asciicast import read_records
 from termcap.recorder.core import record_session
@@ -73,6 +74,126 @@ def _infer_render_format(render_format, media_output):
     raise click.UsageError("--media-output needs .svg or .gif, or pass --render explicitly")
 
 
+def _chatarch_exec_env_dir():
+    chatarch_home = Path(os.environ.get("CHATARCH_HOME") or "~/.chatarch").expanduser()
+    return chatarch_home / "config" / "termcap"
+
+
+def _chatarch_exec_env_scripts():
+    env_dir = _chatarch_exec_env_dir()
+    scripts = []
+    entry_script = env_dir / "exec-env.sh"
+    if entry_script.is_file():
+        scripts.append(entry_script)
+    snippets_dir = env_dir / "exec-env.d"
+    if snippets_dir.is_dir():
+        scripts.extend(sorted(path for path in snippets_dir.glob("*.sh") if path.is_file()))
+    return scripts
+
+
+def _split_script_value(value):
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        raw_values = value
+    else:
+        raw = str(value).strip()
+        if not raw:
+            return []
+        raw_values = raw.split(os.pathsep)
+    return [Path(str(item).strip()).expanduser() for item in raw_values if str(item).strip()]
+
+
+def _bool_value(value, default=True):
+    if value is None or value == "":
+        return default
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() not in {"0", "false", "no", "off"}
+
+
+def _load_chatenv_values():
+    try:
+        from chatenv import get_paths
+        from termcap.chatenv_config import TermCapConfig
+    except Exception:
+        return {}
+
+    try:
+        env_file = TermCapConfig.get_active_env_file(get_paths().envs_dir)
+        return TermCapConfig._read_env_values(env_file)
+    except Exception:
+        return {}
+
+
+def _require_scripts_exist(scripts, label):
+    resolved = []
+    for script in scripts:
+        if not script.is_file():
+            raise click.UsageError(f"{label} not found: {script}")
+        resolved.append(script)
+    return resolved
+
+
+def _resolve_env_scripts(cli_env_scripts, no_env_script):
+    if no_env_script:
+        return []
+
+    explicit_scripts = _split_script_value(cli_env_scripts)
+    if explicit_scripts:
+        return _require_scripts_exist(explicit_scripts, "Environment script")
+
+    env_scripts = []
+    env_scripts.extend(_split_script_value(os.environ.get("TERMCAP_EXEC_ENV_SCRIPTS")))
+    env_scripts.extend(_split_script_value(os.environ.get("TERMCAP_EXEC_ENV_SCRIPT")))
+    if env_scripts:
+        return _require_scripts_exist(env_scripts, "Configured environment script")
+
+    chatenv_values = _load_chatenv_values()
+    chatenv_scripts = []
+    chatenv_scripts.extend(_split_script_value(chatenv_values.get("TERMCAP_EXEC_ENV_SCRIPTS")))
+    chatenv_scripts.extend(_split_script_value(chatenv_values.get("TERMCAP_EXEC_ENV_SCRIPT")))
+    if chatenv_scripts:
+        return _require_scripts_exist(chatenv_scripts, "ChatEnv TermCap env script")
+
+    manager = get_config_manager()
+    configured_scripts = []
+    configured_scripts.extend(
+        _split_script_value(manager.get_setting("exec", "default_env_scripts", []))
+    )
+    configured_scripts.extend(
+        _split_script_value(manager.get_setting("exec", "default_env_script", ""))
+    )
+    if configured_scripts:
+        return _require_scripts_exist(configured_scripts, "Configured exec env script")
+
+    auto_chatarch_env = manager.get_setting("exec", "auto_chatarch_env", True)
+    auto_chatarch_env = chatenv_values.get("TERMCAP_EXEC_AUTO_CHATARCH_ENV", auto_chatarch_env)
+    auto_chatarch_env = os.environ.get("TERMCAP_EXEC_AUTO_CHATARCH_ENV", auto_chatarch_env)
+    if _bool_value(auto_chatarch_env, default=True):
+        return _chatarch_exec_env_scripts()
+
+    return []
+
+
+def _wrap_command_with_env_scripts(command, env_scripts):
+    if not env_scripts:
+        return command
+    return [
+        "bash",
+        "-lc",
+        (
+            'count="$1"; shift; set -a; '
+            'for p in "${@:1:$count}"; do source "$p"; done; '
+            'set +a; shift "$count"; exec "$@"'
+        ),
+        "termcap-exec-env",
+        str(len(env_scripts)),
+        *[str(script) for script in env_scripts],
+        *command,
+    ]
+
+
 def _render_media(cast_output, render_format, media_output, template):
     if render_format is None:
         return None
@@ -133,9 +254,31 @@ def register_exec_command(main):
         type=click.Path(path_type=Path),
         help="Rendered SVG/GIF output path; suffix can infer --render",
     )
+    @click.option(
+        "--env-script",
+        "env_scripts",
+        multiple=True,
+        type=click.Path(dir_okay=False, path_type=Path),
+        help="Shell script to source before running the command; repeatable",
+    )
+    @click.option(
+        "--no-env-script",
+        is_flag=True,
+        help="Disable ChatEnv, environment, config, and ChatArch default env scripts",
+    )
     @click.option("-t", "--template", help="SVG template to use when rendering")
     @click.pass_context
-    def exec_command(ctx, command_args, cast_output, geometry, render_format, media_output, template):
+    def exec_command(
+        ctx,
+        command_args,
+        cast_output,
+        geometry,
+        render_format,
+        media_output,
+        env_scripts,
+        no_env_script,
+        template,
+    ):
         """Execute a command while saving a terminal recording."""
         command = list(command_args)
         if command and command[0] == "--":
@@ -148,6 +291,8 @@ def register_exec_command(main):
             cast_output = Path(f"termcap_{timestamp}.cast")
 
         render_format = _infer_render_format(render_format, media_output)
+        env_scripts = _resolve_env_scripts(env_scripts, no_env_script)
+        command = _wrap_command_with_env_scripts(command, env_scripts)
         columns, lines = _parse_geometry(geometry)
         console = Console()
         console.print(
@@ -157,6 +302,8 @@ def register_exec_command(main):
                 border_style="green",
             )
         )
+        for script in env_scripts:
+            console.print(f"[cyan]•[/cyan] source {script}")
 
         start_time = time.time()
         with _stream_fileno(sys.stdin, "rb") as input_fd, _stream_fileno(sys.stdout, "wb") as output_fd:

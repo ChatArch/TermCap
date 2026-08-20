@@ -28,6 +28,13 @@ def test_render_help_only_advertises_implemented_formats():
     assert "svg|gif|cast" not in result.output
 
 
+def test_exec_help_exposes_env_script_options():
+    result = CliRunner().invoke(main, ["exec", "--help"])
+    assert result.exit_code == 0
+    assert "--env-script" in result.output
+    assert "--no-env-script" in result.output
+
+
 def test_svg2gif_wraps_backend_errors(monkeypatch, tmp_path):
     source = tmp_path / "input.svg"
     source.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
@@ -82,13 +89,90 @@ def test_exec_writes_cast_and_propagates_exit_code(monkeypatch, tmp_path):
     monkeypatch.setattr("termcap.commands.exec_command.record_session", fake_record_session)
     result = CliRunner().invoke(
         main,
-        ["exec", "-g", "80x12", "-o", str(cast_path), "--", "python", "-c", "print('hello')"],
+        [
+            "exec",
+            "--no-env-script",
+            "-g",
+            "80x12",
+            "-o",
+            str(cast_path),
+            "--",
+            "python",
+            "-c",
+            "print('hello')",
+        ],
     )
 
     assert result.exit_code == 7
     assert cast_path.exists()
     assert "hello from exec" in cast_path.read_text(encoding="utf-8")
     assert "exit code: 7" in result.output
+
+
+def test_exec_sources_chatarch_default_env_scripts(monkeypatch, tmp_path):
+    cast_path = tmp_path / "hello.cast"
+    chatarch_home = tmp_path / "chatarch"
+    env_dir = chatarch_home / "config" / "termcap"
+    snippets = env_dir / "exec-env.d"
+    snippets.mkdir(parents=True)
+    entry = env_dir / "exec-env.sh"
+    first = snippets / "10-first.sh"
+    second = snippets / "20-second.sh"
+    for path in (entry, first, second):
+        path.write_text("export TERMCAP_TEST=1\n", encoding="utf-8")
+
+    class FakeManager:
+        def get_setting(self, section, key, default=None):
+            return default
+
+    captured = {}
+
+    def fake_record_session(process_args, *args, **kwargs):
+        captured["process_args"] = process_args
+        yield AsciiCastV2Header(version=2, width=80, height=12, timestamp=0)
+        return 0
+
+    monkeypatch.setenv("CHATARCH_HOME", str(chatarch_home))
+    monkeypatch.setattr("termcap.commands.exec_command.get_config_manager", lambda: FakeManager())
+    monkeypatch.setattr("termcap.commands.exec_command._load_chatenv_values", lambda: {})
+    monkeypatch.setattr("termcap.commands.exec_command.record_session", fake_record_session)
+
+    result = CliRunner().invoke(
+        main,
+        ["exec", "-g", "80x12", "-o", str(cast_path), "--", "python", "-c", "print('hello')"],
+    )
+
+    assert result.exit_code == 0
+    process_args = captured["process_args"]
+    assert process_args[:5] == ["bash", "-lc", process_args[2], "termcap-exec-env", "3"]
+    assert process_args[5:8] == [str(entry), str(first), str(second)]
+    assert process_args[8:] == ["python", "-c", "print('hello')"]
+    assert "source" in result.output
+
+
+def test_exec_uses_chatenv_env_scripts(monkeypatch, tmp_path):
+    cast_path = tmp_path / "hello.cast"
+    script = tmp_path / "chatenv-env.sh"
+    script.write_text("export TERMCAP_FROM_CHATENV=1\n", encoding="utf-8")
+    captured = {}
+
+    def fake_record_session(process_args, *args, **kwargs):
+        captured["process_args"] = process_args
+        yield AsciiCastV2Header(version=2, width=80, height=12, timestamp=0)
+        return 0
+
+    monkeypatch.setattr("termcap.commands.exec_command._load_chatenv_values", lambda: {
+        "TERMCAP_EXEC_ENV_SCRIPTS": str(script),
+    })
+    monkeypatch.setattr("termcap.commands.exec_command.record_session", fake_record_session)
+
+    result = CliRunner().invoke(
+        main,
+        ["exec", "-g", "80x12", "-o", str(cast_path), "--", "python", "-c", "print('hello')"],
+    )
+
+    assert result.exit_code == 0
+    assert str(script) in captured["process_args"]
 
 
 def test_exec_can_render_svg_after_recording(monkeypatch, tmp_path):
@@ -113,6 +197,7 @@ def test_exec_can_render_svg_after_recording(monkeypatch, tmp_path):
         main,
         [
             "exec",
+            "--no-env-script",
             "-g",
             "80x12",
             "-o",

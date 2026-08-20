@@ -16,6 +16,7 @@ TermCap 是一个 Python 终端录制与渲染工具：把 PTY 会话保存为 a
 
 - 交互 shell 与单命令 PTY 录制
 - `exec` wrapper：运行原命令时自动保存 CAST，并可直接渲染 SVG/GIF
+- ChatEnv profile 可管理默认执行环境，自动 source ChatArch 入口脚本
 - 兼容 asciinema 的 `.cast` 格式
 - ANSI 颜色、光标、文本样式和宽字符渲染
 - 模板化 SVG 动画与 16 套内置主题
@@ -35,7 +36,7 @@ TermCap 是一个 Python 终端录制与渲染工具：把 PTY 会话保存为 a
 
 ## 安装
 
-TermCap 支持 Linux、macOS 和 BSD，需要 Python 3.8 或更高版本。GIF 导出需要 Google Chrome。
+TermCap 支持 Linux、macOS 和 BSD，需要 Python 3.10 或更高版本。GIF 导出需要 Google Chrome。
 
 ```bash
 python -m pip install termcap
@@ -60,6 +61,14 @@ termcap record tests.cast -g 100x24 -c "python -m pytest -q"
 
 ```bash
 termcap exec -g 96x16 --media-output hello.svg -- python3 -c 'print("hello")'
+```
+
+配置默认执行环境入口：
+
+```bash
+mkdir -p ~/.chatarch/config/termcap/exec-env.d
+printf 'source ~/.nvm/nvm.sh\n' > ~/.chatarch/config/termcap/exec-env.sh
+chatenv set TERMCAP_EXEC_ENV_SCRIPTS='~/.chatarch/config/termcap/exec-env.sh'
 ```
 
 已有 SVG 转 GIF：

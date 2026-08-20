@@ -26,7 +26,7 @@ terminal session. It may be edited to alter the timing of the recording or the i
 displayed on the screen of the terminal.
 
 ##### termcap exec
-Run the command after `--` while saving an asciicast v2 recording. When `--media-output` or `--render` is provided, TermCap renders SVG/GIF after the command exits and returns the child exit code as the `termcap exec` exit code.
+Run the command after `--` while saving an asciicast v2 recording. When `--media-output` or `--render` is provided, TermCap renders SVG/GIF after the command exits and returns the child exit code as the `termcap exec` exit code. Before execution, source scripts can be configured with `--env-script`, ChatEnv `TERMCAP_EXEC_ENV_SCRIPTS`, or `$CHATARCH_HOME/config/termcap/exec-env.sh`.
 
 ##### termcap render
 Render an animated SVG from a recording in asciicast v1 or v2 format. This allows

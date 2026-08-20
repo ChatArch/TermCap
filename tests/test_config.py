@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import patch, MagicMock
 from pathlib import Path
+from termcap.commands.config import _parse_config_value
 from termcap.config.manager import ConfigManager, DEFAULT_CONFIG
 
 @pytest.fixture
@@ -105,3 +106,15 @@ def test_builtin_template_is_packaged_without_docs_fallback(mock_config_paths, t
     content = manager._get_builtin_template_content("gjm8")
     assert content is not None
     assert b'id="terminal"' in content
+
+
+def test_config_set_parses_toml_arrays():
+    assert _parse_config_value('["a.sh", "b.sh"]') == ["a.sh", "b.sh"]
+
+
+def test_chatenv_provider_registers_termcap_schema():
+    from termcap.chatenv_config import TermCapConfig
+
+    assert TermCapConfig.get_storage_name() == "TermCap"
+    assert "termcap" in TermCapConfig._aliases
+    assert "TERMCAP_EXEC_ENV_SCRIPTS" in TermCapConfig.get_fields()

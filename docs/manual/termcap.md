@@ -21,7 +21,7 @@ termcap 的默认行为是渲染 shell 会话的 SVG 动画。如果没有提供
 以 asciicast v2 格式录制终端会话。录制文件是一个文本文件，包含时间信息以及终端会话期间屏幕上显示的内容。可以编辑它来更改录制的时间或终端屏幕上显示的信息。
 
 ##### termcap exec
-执行 `--` 后面的原命令，同时保存 asciicast v2 录制文件。指定 `--media-output` 或 `--render` 时，会在命令退出后同步渲染 SVG/GIF，并把子命令 exit code 作为 `termcap exec` 的 exit code 返回。
+执行 `--` 后面的原命令，同时保存 asciicast v2 录制文件。指定 `--media-output` 或 `--render` 时，会在命令退出后同步渲染 SVG/GIF，并把子命令 exit code 作为 `termcap exec` 的 exit code 返回。执行前可通过 `--env-script`、ChatEnv `TERMCAP_EXEC_ENV_SCRIPTS` 或 `$CHATARCH_HOME/config/termcap/exec-env.sh` 配置需要 source 的默认环境入口。
 
 ##### termcap render
 从 asciicast v1 或 v2 格式的录制文件渲染动画 SVG。这允许以 SVG 格式渲染使用 asciinema 制作的任何录制。也可以渲染静止帧。

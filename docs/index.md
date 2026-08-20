@@ -74,6 +74,7 @@ termcap render demo.cast demo.gif --format gif
 
 - asciicast v2 录制与重放
 - `exec` wrapper：执行原命令、保存 CAST、按需渲染 SVG/GIF，并透传 exit code
+- ChatEnv 配置类型 `termcap`，用于管理 `TERMCAP_EXEC_ENV_SCRIPTS` 等默认执行环境入口
 - ANSI/256 色、宽字符、光标和文本样式渲染
 - 模板化 SVG 动画与静态 SVG 帧
 - CAST → GIF 与 SVG → GIF

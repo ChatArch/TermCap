@@ -31,6 +31,8 @@ termcap exec [OPTIONS] -- COMMAND [ARGS...]
 ├── -g, --geometry WIDTHxHEIGHT
 ├── --render [svg|gif]         # Render after the command exits
 ├── --media-output PATH        # SVG/GIF output path; suffix can infer format
+├── --env-script PATH          # Script to source before execution; repeatable
+├── --no-env-script            # Disable ChatEnv/config/ChatArch default entry
 └── -t, --template TEXT        # SVG template to use when rendering
 
 termcap replay INPUT_FILE
@@ -41,6 +43,8 @@ termcap replay INPUT_FILE
 - `record` uses the current terminal size by default; set geometry explicitly for compact demos.
 - `record -c` continues draining the PTY after stdin EOF, so short commands do not produce header-only CAST files.
 - `exec` propagates the child exit code; capture multi-step flows through an entry point such as `bash scripts/flow.sh`.
+- `exec` reads `TERMCAP_EXEC_ENV_SCRIPTS` from ChatEnv by default, then auto-sources `$CHATARCH_HOME/config/termcap/exec-env.sh` and `exec-env.d/*.sh`.
+- `exec --env-script script.sh` selects one-off entry scripts; `--no-env-script` disables default entries.
 - `exec --media-output demo.svg` infers `--render svg` from the suffix.
 - `replay --idle-time-limit` compresses long periods without output.
 

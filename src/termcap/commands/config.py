@@ -1,7 +1,22 @@
 import click
+import toml
 
 from termcap.cli_config import list_templates, reset_config, show_config
 from termcap.config import get_config_manager
+
+
+def _parse_config_value(value):
+    raw = value.strip()
+    if raw.startswith("[") or raw.startswith("{"):
+        try:
+            return toml.loads(f"value = {raw}")["value"]
+        except toml.TomlDecodeError:
+            pass
+    if value.isdigit():
+        return int(value)
+    if value.lower() in ("true", "false"):
+        return value.lower() == "true"
+    return value
 
 
 def register_config_commands(main):
@@ -28,10 +43,7 @@ def register_config_commands(main):
     @click.argument("value")
     def config_set(section, key, value):
         manager = get_config_manager()
-        if value.isdigit():
-            value = int(value)
-        elif value.lower() in ("true", "false"):
-            value = value.lower() == "true"
+        value = _parse_config_value(value)
         manager.set_setting(section, key, value)
         click.echo(f"Set {section}.{key} = {value}")
 

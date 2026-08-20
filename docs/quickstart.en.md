@@ -22,7 +22,7 @@
 
 ## Install
 
-TermCap supports Linux, macOS, and BSD and requires Python 3.8 or newer. GIF export also needs a working Google Chrome installation; TermCap prepares and caches ChromeDriver on first use.
+TermCap supports Linux, macOS, and BSD and requires Python 3.10 or newer. GIF export also needs a working Google Chrome installation; TermCap prepares and caches ChromeDriver on first use.
 
 ```bash
 python -m pip install termcap
@@ -85,6 +85,36 @@ termcap exec -g 96x16 \
 ```
 
 `exec` runs the command after `--`, saves the `.cast`, and renders SVG/GIF when `--media-output` or `--render` is provided. The child exit code becomes the `termcap exec` exit code, so CI and agent pipelines can still detect failures.
+
+### Default execution environment entry
+
+TermCap is part of the Chat series, so the default execution environment is managed through ChatEnv. Installing TermCap registers a `termcap` config type; put scripts that must be sourced into the ChatEnv active profile:
+
+```bash
+chatenv init -t termcap
+chatenv set TERMCAP_EXEC_ENV_SCRIPTS='~/.nvm/nvm.sh:~/.local/bin/team-env.sh'
+```
+
+`TERMCAP_EXEC_ENV_SCRIPTS` uses the system path separator; on Linux/macOS this is `:`. For a legacy single-entry setting, use `TERMCAP_EXEC_ENV_SCRIPT`.
+
+TermCap also keeps a ChatArch convention entry point that works without editing ChatEnv:
+
+```text
+$CHATARCH_HOME/config/termcap/exec-env.sh
+$CHATARCH_HOME/config/termcap/exec-env.d/*.sh
+```
+
+`termcap exec` sources `exec-env.sh` first, then sorted `exec-env.d/*.sh` files. Disable default environment loading for one run with:
+
+```bash
+termcap exec --no-env-script -- pwd
+```
+
+For one-off scripts, repeat `--env-script`:
+
+```bash
+termcap exec --env-script ~/.nvm/nvm.sh --env-script ./project-env.sh -- node -v
+```
 
 For multi-step flows, put the steps in a script and capture the script entry point:
 

@@ -18,7 +18,12 @@ DEFAULT_CONFIG = {
     "output": {
         "default_output_dir": "~/termcap_recordings",
         "auto_timestamp": True,
-    }
+    },
+    "exec": {
+        "default_env_script": "",
+        "default_env_scripts": [],
+        "auto_chatarch_env": True,
+    },
 }
 
 DEFAULT_TEMPLATES_NAMES = [

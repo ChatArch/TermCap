@@ -7,7 +7,7 @@ name = "termcap"
 dynamic = ["version"]
 description = "Terminal capture tool - Record terminal sessions as SVG animations"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 license = { text = "MIT License" }
 authors = [
     { name = "rexwzh", email = "1073853456@qq.com" }
@@ -20,8 +20,6 @@ classifiers = [
     "Operating System :: POSIX :: BSD",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -29,6 +27,7 @@ classifiers = [
     "Topic :: Terminals",
 ]
 dependencies = [
+    "chatenv>=0.2.0,<0.3.0",
     "lxml",
     "pyte",
     "wcwidth",
@@ -72,6 +71,9 @@ Issues = "https://github.com/ChatArch/TermCap/issues"
 
 [project.scripts]
 termcap = "termcap.cli:main"
+
+[project.entry-points."chatenv.configs"]
+termcap = "termcap.chatenv_config"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

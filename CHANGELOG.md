@@ -2,6 +2,20 @@
 
 本文档记录 TermCap 的用户可见变更。
 
+## 0.2.4 — 2026-08-20
+
+### 新增
+
+- 接入 ChatEnv：新增 `termcap.chatenv_config` provider，并在 `chatenv.configs` entry point 注册 `TermCap` schema。
+- `termcap exec` 支持通过 ChatEnv active profile 管理默认执行环境：`TERMCAP_EXEC_ENV_SCRIPTS`、`TERMCAP_EXEC_ENV_SCRIPT`、`TERMCAP_EXEC_AUTO_CHATARCH_ENV`。
+- 新增 ChatArch 默认入口：自动 source `$CHATARCH_HOME/config/termcap/exec-env.sh` 和 `$CHATARCH_HOME/config/termcap/exec-env.d/*.sh`。
+- `termcap exec --env-script` 支持重复传入多个脚本；新增 `--no-env-script` 禁用默认入口。
+- `termcap config set` 支持 TOML 数组值，便于写入 `exec.default_env_scripts`。
+
+### 变更
+
+- TermCap 作为 Chat 系列项目改为依赖 `chatenv`，最低 Python 版本提升到 3.10。
+
 ## 0.2.3 — 2026-08-20
 
 ### 新增

@@ -16,6 +16,7 @@ TermCap is a Python terminal capture and rendering tool. It records PTY sessions
 
 - interactive shell and single-command PTY capture
 - `exec` wrapper that runs the original command, saves CAST, and can render SVG/GIF directly
+- ChatEnv profiles can manage the default execution environment and source ChatArch entry scripts
 - asciinema-compatible `.cast` files
 - ANSI color, cursor, text-style, and wide-character rendering
 - template-based SVG animation with 16 built-in themes
@@ -35,7 +36,7 @@ TermCap is a Python terminal capture and rendering tool. It records PTY sessions
 
 ## Install
 
-TermCap supports Linux, macOS, and BSD and requires Python 3.8 or newer. GIF export requires Google Chrome.
+TermCap supports Linux, macOS, and BSD and requires Python 3.10 or newer. GIF export requires Google Chrome.
 
 ```bash
 python -m pip install termcap
@@ -60,6 +61,14 @@ Run a command like a wrapper while capturing and rendering SVG:
 
 ```bash
 termcap exec -g 96x16 --media-output hello.svg -- python3 -c 'print("hello")'
+```
+
+Configure the default execution environment entry point:
+
+```bash
+mkdir -p ~/.chatarch/config/termcap/exec-env.d
+printf 'source ~/.nvm/nvm.sh\n' > ~/.chatarch/config/termcap/exec-env.sh
+chatenv set TERMCAP_EXEC_ENV_SCRIPTS='~/.chatarch/config/termcap/exec-env.sh'
 ```
 
 Convert an existing SVG:
