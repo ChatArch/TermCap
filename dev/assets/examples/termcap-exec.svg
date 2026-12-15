@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="terminal" baseProfile="full" viewBox="0 0 768 274" width="768" version="1.1">
+    <defs>
+        <termtosvg:template_settings xmlns:termtosvg="https://github.com/nbedos/termtosvg">
+            <termtosvg:screen_geometry columns="96" rows="16"/>
+            <termtosvg:animation type="css"/>
+        </termtosvg:template_settings>
+        <style type="text/css" id="generated-style"><![CDATA[#screen {
+                font-family: 'DejaVu Sans Mono', monospace;
+                font-style: normal;
+                font-size: 14px;
+            }
+
+        text {
+            dominant-baseline: text-before-edge;
+            white-space: pre;
+        }
+    
+            :root {
+                --animation-duration: 2522ms;
+            }
+
+            @keyframes roll {
+                0.000%{transform:translateY(0px)}
+15.979%{transform:translateY(-306px)}
+31.959%{transform:translateY(-612px)}
+44.370%{transform:translateY(-918px)}
+60.349%{transform:translateY(-1224px)}
+100.000%{transform:translateY(-1224px)}
+            }
+
+            #screen_view {
+                animation-duration: 2522ms;
+                animation-iteration-count:infinite;
+                animation-name:roll;
+                animation-timing-function: steps(1,end);
+                animation-fill-mode: forwards;
+            }
+        ]]></style>
+        <style type="text/css" id="user-style">
+            /* The colors defined below are the default 16 colors used for rendering text of the terminal. Adjust
+               them as needed.
+               gjm8 color theme (source: https://terminal.sexy/) */
+            .foreground {fill: #c5c5c5;}
+            .background {fill: #1c1c1c;}
+            .color0 {fill: #1c1c1c;}
+            .color1 {fill: #ff005b;}
+            .color2 {fill: #cee318;}
+            .color3 {fill: #ffe755;}
+            .color4 {fill: #048ac7;}
+            .color5 {fill: #833c9f;}
+            .color6 {fill: #0ac1cd;}
+            .color7 {fill: #e5e5e5;}
+            .color8 {fill: #1c1c1c;}
+            .color9 {fill: #ff005b;}
+            .color10 {fill: #cee318;}
+            .color11 {fill: #ffe755;}
+            .color12 {fill: #048ac7;}
+            .color13 {fill: #833c9f;}
+            .color14 {fill: #0ac1cd;}
+            .color15 {fill: #e5e5e5;}
+        </style>
+    </defs>
+    <svg id="screen" width="768" height="272" viewBox="0 0 768 272" preserveAspectRatio="xMidYMin slice"><rect class="background" height="100%" width="100%" x="0" y="0"/><defs><g id="g1"><text x="0" textLength="376" class="foreground">$ termcap exec -- codex exec "Reply with hello"</text></g><g id="g2"><text x="0" textLength="8" class="background"> </text></g><g id="g3"><text x="0" textLength="696" class="foreground">codex: command not found on zhihong.oray; using a local hello fallback for this capture</text></g><g id="g4"><text x="0" textLength="400" class="foreground">$ python3.10 -c 'print("hello from termcap exec")'</text></g><g id="g5"><text x="0" textLength="184" class="foreground">hello from termcap exec</text></g><g id="g6"><text x="0" textLength="376" class="foreground">TermCap saved this command run as CAST and SVG.</text></g></defs><g id="screen_view"><g><use xlink:href="#g1" y="0"/><rect x="0" y="17" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="17"/></g><g><use xlink:href="#g1" y="306"/><use xlink:href="#g3" y="323"/><rect x="0" y="340" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="340"/></g><g><use xlink:href="#g1" y="612"/><use xlink:href="#g3" y="629"/><use xlink:href="#g4" y="646"/><rect x="0" y="663" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="663"/></g><g><use xlink:href="#g1" y="918"/><use xlink:href="#g3" y="935"/><use xlink:href="#g4" y="952"/><use xlink:href="#g5" y="969"/><rect x="0" y="986" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="986"/></g><g><use xlink:href="#g1" y="1224"/><use xlink:href="#g3" y="1241"/><use xlink:href="#g4" y="1258"/><use xlink:href="#g5" y="1275"/><use xlink:href="#g6" y="1292"/><rect x="0" y="1309" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="1309"/></g></g></svg>
+</svg>
