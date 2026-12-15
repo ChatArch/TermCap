@@ -1,16 +1,15 @@
-"""Core recording logic"""
+"""Core recording logic."""
+import codecs
 import errno
 import os
 import pty
 import select
-import time
-import fcntl
 import termios
-import struct
-import codecs
-from typing import Iterator, List, Union
+import time
+from typing import Generator, List, Union
 
 from termcap.parser.asciicast import AsciiCastV2Header, AsciiCastV2Event
+from termcap.recorder.terminal import set_terminal_size
 
 
 def status_to_exit_code(status: int) -> int:
@@ -21,16 +20,48 @@ def status_to_exit_code(status: int) -> int:
         return 128 + os.WTERMSIG(status)
     return 1
 
+
+def _write_all(fd: int, data: bytes):
+    pending = memoryview(data)
+    while pending:
+        pending = pending[os.write(fd, pending):]
+
+
+def _read_input(input_fd: int, master_fd: int) -> tuple[bytes, bool]:
+    """Forward input and signal EOF without closing the PTY's output side."""
+    data = os.read(input_fd, 1024)
+    if data and os.isatty(input_fd):
+        return data, True
+
+    # Record what the child prints, without echoing redirected input too.
+    attrs = termios.tcgetattr(master_fd)
+    if attrs[3] & termios.ECHO:
+        attrs[3] &= ~termios.ECHO
+        termios.tcsetattr(master_fd, termios.TCSANOW, attrs)
+    if data:
+        return data, True
+
+    # A PTY has no half-close. In canonical mode the first VEOF flushes a
+    # partial line, the second ends a reader such as cat. Don't inject bytes
+    # into raw applications or record the synthetic keystrokes on macOS.
+    if not attrs[3] & termios.ICANON:
+        return b"", False
+    return attrs[6][termios.VEOF] * 2, False
+
+
 def record_session(
     process_args: List[str],
     columns: int,
     lines: int,
     input_fileno: int,
     output_fileno: int,
-) -> Iterator[Union[AsciiCastV2Header, AsciiCastV2Event]]:
-    """Record a terminal session and return the child exit code."""
+) -> Generator[Union[AsciiCastV2Header, AsciiCastV2Event], None, int]:
+    """Yield a CAST header and output events, returning the child exit code."""
+    if not process_args or not process_args[0]:
+        raise ValueError("Missing command")
+    if not (1 <= columns <= 65535 and 1 <= lines <= 65535):
+        raise ValueError("Terminal dimensions must be in the range 1..65535")
 
-    # Yield the header first
     yield AsciiCastV2Header(
         version=2,
         width=columns,
@@ -38,103 +69,84 @@ def record_session(
         timestamp=int(time.time()),
     )
 
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    start_time = time.monotonic()
     pid, master_fd = pty.fork()
-
     if pid == 0:
-        # Child process
         try:
+            # Setting dimensions in the parent races tools that query the
+            # terminal at startup. Also fix inherited shell size overrides.
+            set_terminal_size(0, (columns, lines))
+            for key, value in (("COLUMNS", columns), ("LINES", lines)):
+                if key in os.environ:
+                    os.environ[key] = str(value)
             os.execvp(process_args[0], process_args)
         except OSError as exc:
             message = f"termcap: failed to exec {process_args[0]!r}: {exc.strerror}\n"
-            os.write(2, message.encode("utf-8", errors="replace"))
-            os._exit(127 if exc.errno == errno.ENOENT else 126)
-
-    # Parent process
-    # Set terminal size for the PTY
-    winsize = struct.pack("HHHH", lines, columns, 0, 0)
-    fcntl.ioctl(master_fd, termios.TIOCSWINSZ, winsize)
-
-    # Use incremental decoder to handle multi-byte characters split across chunks
-    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-
-    start_time = time.time()
-    stdin_open = True
-    master_open = True
-    child_exited = False
-    child_status = None
-
-    try:
-        while master_open:
-            read_fds = [master_fd]
-            if stdin_open:
-                read_fds.append(input_fileno)
-
             try:
-                ready, _, _ = select.select(read_fds, [], [], 0.1)
-            except InterruptedError:
-                continue
+                os.write(2, message.encode("utf-8", errors="replace"))
+            finally:
+                os._exit(127 if exc.errno == errno.ENOENT else 126)
 
-            if stdin_open and input_fileno in ready:
-                try:
-                    data = os.read(input_fileno, 1024)
-                except OSError:
-                    data = b""
-                if data:
-                    os.write(master_fd, data)
-                else:
-                    # Command-mode recording often starts with stdin already at
-                    # EOF. Stop polling it so the PTY output cannot be starved.
-                    stdin_open = False
+    stdin_open = True
+    pending = b""
+    child_status = None
+    try:
+        # A child may write a full screen before consuming any stdin. Limit
+        # queued input and keep draining output even when it isn't reading.
+        os.set_blocking(master_fd, False)
+        while True:
+            read_fds = [master_fd]
+            if stdin_open and not pending:
+                read_fds.append(input_fileno)
+            ready, writable, _ = select.select(read_fds, [master_fd] if pending else [], [])
 
             if master_fd in ready:
                 try:
                     data = os.read(master_fd, 4096)
-                except OSError:
-                    # Linux PTYs commonly report EIO after the child exits and
-                    # all buffered output has been drained.
-                    master_open = False
+                except BlockingIOError:
                     continue
-
+                except OSError as exc:
+                    if exc.errno == errno.EIO:  # Linux signals PTY EOF with EIO.
+                        break
+                    raise
                 if not data:
-                    master_open = False
-                    continue
+                    break
 
-                os.write(output_fileno, data)
-                elapsed = time.time() - start_time
-                decoded_data = decoder.decode(data, final=False)
-                if decoded_data:
-                    yield AsciiCastV2Event(
-                        time=elapsed,
-                        event_type="o",
-                        event_data=decoded_data,
-                    )
+                elapsed = time.monotonic() - start_time
+                _write_all(output_fileno, data)
+                decoded = decoder.decode(data)
+                if decoded:
+                    yield AsciiCastV2Event(time=elapsed, event_type="o", event_data=decoded)
 
-            if not child_exited:
-                try:
-                    waited_pid, status = os.waitpid(pid, os.WNOHANG)
-                except ChildProcessError:
-                    child_exited = True
-                else:
-                    if waited_pid == pid:
-                        child_exited = True
-                        child_status = status
+            try:
+                if input_fileno in ready:
+                    pending, stdin_open = _read_input(input_fileno, master_fd)
+                if writable:
+                    pending = pending[os.write(master_fd, pending):]
+            except BlockingIOError:
+                continue
+            except (OSError, termios.error) as exc:
+                if exc.args[0] != errno.EIO:
+                    raise
+                # The slave closed while forwarding input. Drain its output.
+                stdin_open = False
+                pending = b""
 
-            # Do not break when the child exits: the PTY may still contain its
-            # final output. The loop ends only after master_fd reaches EOF/EIO.
+        # Only wait after EOF. A short-lived child may leave many unread bytes.
     finally:
         os.close(master_fd)
-        if not child_exited:
-            try:
-                _, child_status = os.waitpid(pid, 0)
-            except (ChildProcessError, OSError):
-                pass
+        try:
+            _, child_status = os.waitpid(pid, 0)
+        except ChildProcessError:
+            pass
 
-        remaining = decoder.decode(b"", final=True)
-        if remaining:
-            yield AsciiCastV2Event(
-                time=time.time() - start_time,
-                event_type="o",
-                event_data=remaining,
-            )
+    remaining = decoder.decode(b"", final=True)
+    if remaining:
+        yield AsciiCastV2Event(
+            time=time.monotonic() - start_time,
+            event_type="o",
+            event_data=remaining,
+        )
 
     return status_to_exit_code(child_status) if child_status is not None else 0
