@@ -12,7 +12,7 @@
 
 -   **Command-wrapper capture**
 
-    Use `termcap exec -- <command>` as a sandbox-like wrapper that runs the command and saves CAST/SVG/GIF output.
+    Use `termcap exec -- <command>` as a wrapper that runs the command and saves CAST/SVG/GIF output.
 
 -   **Media export**
 
@@ -22,12 +22,36 @@
 
 ## Install
 
-TermCap supports Linux, macOS, and BSD and requires Python 3.10 or newer. GIF export also needs a working Google Chrome installation; TermCap prepares and caches ChromeDriver on first use.
+TermCap supports Linux, macOS, and BSD and requires Python 3.10 or newer. GIF export also needs a working Google Chrome installation; TermCap uses a compatible ChromeDriver from PATH or lets Selenium Manager locate and cache one. The first download requires network access.
 
 ```bash
-python -m pip install termcap
+python -m pip install -U termcap
 termcap --version
+termcap --tree-brief
 ```
+
+## Record a CLI tutorial
+
+```bash
+termcap demo -g 72x14 -t window_frame --trim -o tour.cast --render gif \
+  -c 'termcap --version' \
+  -c 'termcap config get general default_template' \
+  -c 'termcap config get general default_geometry'
+```
+
+Each step runs once. The recording shows the command, a short pause and the real output. Replace each `-c` with a command of your own. Replay `tour.cast` with `termcap replay tour.cast` or share `tour.gif`.
+
+![Three real CLI commands in one GIF](assets/examples/tour.gif)
+
+- Each `-c` starts a separate process. Quotes group arguments. Pipes, redirection, shell variables and `cd` require a shell. Use `termcap record session.cast` for a shared interactive shell.
+- `--pause 1.2` inserts 1.2 seconds before each result and between steps on the playback timeline. The default is 0.8 seconds. This adds no sleep to the command. The first failure stops the tutorial, preserves the CAST and returns the child's status.
+- `--trim` removes unused space on the right and bottom across all frames. The original CAST keeps its full geometry. Re-export without running the commands again with `termcap render tour.cast tour.svg --trim -t window_frame`.
+- The PTY combines child stdout and stderr. TermCap writes its own status to stderr. `--no-env-script` disables startup scripts for both `demo` and `exec`.
+
+Only record trusted commands. `demo` and `exec --show-command` include arguments in plain text. Terminal echo and output, including paths and secrets, may appear in all recordings. Only render SVGs and templates you trust because they can run browser scripts.
+
+For a single command use `termcap exec --show-command -o help.cast --render gif -- termcap --help`.
+Omit `--show-command` to leave arguments out of the prompt. Both modes record visible output. Review recordings for sensitive data before sharing.
 
 ## See the complete result first
 

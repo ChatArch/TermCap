@@ -39,9 +39,24 @@ TermCap 是一个 Python 终端录制与渲染工具：把 PTY 会话保存为 a
 TermCap 支持 Linux、macOS 和 BSD，需要 Python 3.10 或更高版本。GIF 导出需要 Google Chrome。
 
 ```bash
-python -m pip install termcap
+python -m pip install -U termcap
 termcap --version
+termcap --tree-brief
 ```
+
+## 录一段 CLI 教程
+
+```bash
+termcap demo -g 72x14 -t window_frame --trim -o tour.cast --render gif \
+  -c 'termcap --version' \
+  -c 'termcap config get general default_template' \
+  -c 'termcap config get general default_geometry'
+```
+
+每条命令执行一次。回放时先看到命令，稍作停顿后出现真实输出。把各个 `-c` 换成自己的 CLI 即可。用 `termcap replay tour.cast` 重放，或分享 `tour.gif`。
+
+单条命令用 `termcap exec --show-command -o help.cast --render gif -- termcap --help`。
+去掉 `--show-command` 可省略命令行。两种模式都会保留终端可见输出，分享前请检查敏感信息。
 
 ## 最短工作流
 

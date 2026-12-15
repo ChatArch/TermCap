@@ -39,9 +39,24 @@ TermCap is a Python terminal capture and rendering tool. It records PTY sessions
 TermCap supports Linux, macOS, and BSD and requires Python 3.10 or newer. GIF export requires Google Chrome.
 
 ```bash
-python -m pip install termcap
+python -m pip install -U termcap
 termcap --version
+termcap --tree-brief
 ```
+
+## Record a CLI tutorial
+
+```bash
+termcap demo -g 72x14 -t window_frame --trim -o tour.cast --render gif \
+  -c 'termcap --version' \
+  -c 'termcap config get general default_template' \
+  -c 'termcap config get general default_geometry'
+```
+
+Each step runs once. The recording shows the command, a short pause and the real output. Replace each `-c` with a command of your own. Replay `tour.cast` with `termcap replay tour.cast` or share `tour.gif`.
+
+For a single command use `termcap exec --show-command -o help.cast --render gif -- termcap --help`.
+Omit `--show-command` to leave arguments out of the prompt. Both modes record visible output. Review recordings for sensitive data before sharing.
 
 ## Shortest workflow
 

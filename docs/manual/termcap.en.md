@@ -1,144 +1,59 @@
-% TERMCAP(1)
-% rexwzh
-% February 2025
+# TermCap command manual
 
-## SYNOPSIS
-**termcap record** [output_path] [-c COMMAND] [-g GEOMETRY] [-h]
+TermCap runs a program in a pseudo-terminal and saves its output and timing in an asciicast v2 `.cast` file. Keep the file to replay the session, change the pace or switch templates without running the program again.
 
-**termcap exec** [OPTIONS] -- COMMAND [ARGS...]
+## Record a tutorial with demo
 
-**termcap render** *input_file* [output_path] [-D DELAY] [-m MIN_DURATION] [-M MAX_DURATION] [-s] [-t TEMPLATE] [--help]
+Show the installed version of TermCap, then look up the replay options. This creates `lesson.cast` and `lesson.svg`.
 
-**termcap** [output_path] [-c COMMAND] [-D DELAY] [-g GEOMETRY] [-m MIN_DURATION] [-M MAX_DURATION] [-s] [-t TEMPLATE] [--help]
-
-### DESCRIPTION
-termcap makes recordings of terminal sessions in animated SVG format.
-
-#### COMMANDS
-The default behavior of termcap is to render an SVG animation of a shell
-session.  If no output filename is provided, a random temporary filename will
-be automatically generated.
-
-##### termcap record
-Record a terminal session in asciicast v2 format. The recording is a text file which
-contains timing information as well as what was displayed on the screen during the
-terminal session. It may be edited to alter the timing of the recording or the information
-displayed on the screen of the terminal.
-
-##### termcap exec
-Run the command after `--` while saving an asciicast v2 recording. When `--media-output` or `--render` is provided, TermCap renders SVG/GIF after the command exits and returns the child exit code as the `termcap exec` exit code. Before execution, source scripts can be configured with `--env-script`, ChatEnv `TERMCAP_EXEC_ENV_SCRIPTS`, or `$CHATARCH_HOME/config/termcap/exec-env.sh`.
-
-##### termcap render
-Render an animated SVG from a recording in asciicast v1 or v2 format. This allows
-rendering in SVG format of any recording made with asciinema. Rendering of still frames
-is also possible.
-
-## OPTIONS
-
-#### -c, --command=COMMAND
-Specify the program to record with optional arguments. COMMAND must be a string listing the
-program to execute together will all arguments to be made available to the program. For example
-`--command='python -h'` would make termcap record the usage of the Python interpreter. If this
-option is not set, termcap will record the program specified by the $SHELL environment variable
-or `/bin/sh`.
-
-#### -D, --loop-delay=DELAY
-Duration of the delay between two consecutive loops of the animation in milliseconds.
-
-##### -g, --screen-geometry=GEOMETRY
-Geometry of the terminal screen used for rendering the animation. The geometry must
-be given as the number of columns and the number of rows on the screen separated by
-the character "x". For example "82x19" for an 82 columns by 19 rows screen.
-
-##### -h, --help
-Print usage and exit
-
-##### -m, --min-frame-duration=MIN_DURATION
-Set the minimum duration of a frame in milliseconds. Frames lasting less than MIN_DURATION
-milliseconds will be merged with consecutive frames. The default behavior of termcap is to
-produce a frame for each update of the terminal screen, but when recording commands that update the
-screen very frequently this can cause animations filesize to blow up. Enforcing a minimum frame
-duration helps reduces the number of frame of the animations, and thus helps control the size of
-animation. MIN_DURATION defaults to 1 millisecond.
-
-##### -M, --max-frame-duration=MAX_DURATION
-Set the maximum duration of a frame to MAX_DURATION milliseconds. Frames lasting longer than MAX_DURATION
-milliseconds will simply see their duration reduced to MAX_DURATION.
-
-##### -t, --template=TEMPLATE
-Set the SVG template used for rendering the SVG animation. TEMPLATE may either be
-one of the default templates (base16_default_dark, dracula, gjm8_play,
-gjm8_single_loop, gjm8, powershell, progress_bar, putty, solarized_dark,
-solarized_light, terminal_app, ubuntu, window_frame_js,
-window_frame_powershell, window_frame, xterm) or a path to a valid template.
-
-##### -s, --still-frames
-Output still frames in SVG format instead of an animated SVG. If this option is specified,
-output_path refers to the destination directory for the frames.
-
-
-## SVG TEMPLATES
-Templates make it possible to customize the SVG animation produced by termcap in a number
-of ways including, but not limited to:
-
-* Specifying the color theme and font used for rendering the terminal session
-* Adding a custom terminal window frame to the animation to make it look like a real terminal
-* Adding JavaScript code to pause the animation, seek to a specific frame, etc
-
-See the [dedicated manual page](termcap-templates.md) for more details.
-
-## ENVIRONMENT
-In case the `--command` option is not specified, termcap will spawn the shell specified by
-the SHELL environment variable, or `/bin/sh` if the variable is not set.
-
-## EXAMPLES
-
-Record a terminal session and produce an SVG animation named `animation.svg`:
-```
-termcap animation.svg
+```bash
+termcap demo -o lesson.cast -g 88x18 --pause 1 --trim --media-output lesson.svg \
+  -c 'termcap --version' \
+  -c 'termcap replay --help'
+termcap replay lesson.cast --speed 1.5 --idle-time-limit 2
 ```
 
-Record a terminal session and render it using a specific template:
-```
-termcap -t ~/templates/my_template.svg
+Each `-c` starts a separate process. TermCap splits arguments using shell quoting rules and runs the program directly. Use an explicit `sh -c` for pipelines. Use `record` to keep the same shell, working directory and variables between steps. If a step fails, TermCap keeps the recording through that step and returns its exit code.
+
+`--pause` adds reading time for commands and results during playback. It accepts 0 to 60 seconds and defaults to 0.8. The commands run without the extra delay. The replay option `--idle-time-limit` also takes seconds.
+
+**Check the recording before sharing.** `demo` displays every command and argument. Use sample data and keep passwords, tokens and private paths out of commands and output. Input echoed by the terminal is recorded too.
+
+## Wrap one command with exec
+
+```bash
+termcap exec -o check.cast -- python3 --version
+termcap exec -o hello.cast --show-command --trim --render svg -- python3 -c 'print("hello")'
 ```
 
-Record a specific program such as IPython with the pretty printing option:
-```
-termcap -c 'ipython --pprint'
+Put TermCap options before `--` and the original command and arguments after it. By default, `exec` records terminal output without saving the command line separately. Add `--show-command` to display it during playback. Arguments printed by the program still appear in the recording.
+
+`exec` returns the child process's exit code. If the command succeeds but media export fails, TermCap exits with code 1 and keeps the CAST file. Use `--render svg` or `--render gif` to write media beside the CAST file with the same base name. Use `--media-output` to choose another path.
+
+Both `exec` and `demo` accept repeated `--env-script FILE` options to source trusted Bash scripts before each command. Use `--no-env-script` to skip all such scripts, including automatically configured ones. The child still inherits the current environment.
+
+## Capture an interactive shell with record
+
+```bash
+termcap record -g 80x24 session.cast
 ```
 
-Record a terminal session with a specific screen geometry:
-```
-termcap -g 80x24 animation.svg
+Run commands in the new shell. Type `exit` or press Ctrl+D to finish. To record just one program, use `termcap record -c 'python3 --version' version.cast`.
+
+`-g` sets the terminal columns and rows during capture. Increase the column count before recording if lines wrap too soon. Increase the row count if output scrolls off the screen too quickly.
+
+## Export animations and still frames
+
+```bash
+termcap render lesson.cast tutorial.svg --trim -t window_frame -m 17 -M 2000 -D 1200
+termcap render lesson.cast tutorial.gif --trim --speed 1.5
+termcap svg2gif tutorial.svg from-svg.gif --loop 0
+termcap render lesson.cast frames --still-frames
 ```
 
-Record a terminal session in asciicast v2 format:
-```
-termcap record recording.cast
-```
+- `--trim` checks every frame and removes unused space on the right and bottom. All frames share one viewport that includes the cursor, wide glyphs and colored backgrounds. The CAST and line wrapping stay unchanged. Use this option only for CAST to animated SVG or GIF export. With `exec` or `demo`, include `--render` or `--media-output`.
+- `-m` merges rapid updates, `-M` caps long pauses and `-D` controls how long the final frame stays visible. All three take milliseconds. With `-D 0`, the last frame still gets one minimum frame interval.
+- GIF export requires Chrome. Selenium may download a matching ChromeDriver on the first run. For offline use, put a compatible `chromedriver` on `PATH` in advance. Use `--loop 0` for infinite playback. `--fps` controls sampling for SVGs without discrete keyframes.
+- `--still-frames` writes individual SVG files into the given directory. Run `termcap template list` for available templates and `termcap config show` for the current settings.
 
-Run a command like a wrapper while capturing and rendering SVG:
-```
-termcap exec -g 96x16 --media-output hello.svg -- python3 -c 'print("hello")'
-```
-
-Render an SVG animation from a recording in asciicast format
-```
-termcap render recording.cast animation.svg
-```
-
-Enforce both minimal and maximal frame durations
-```
-termcap -m 17 -M 2000
-```
-
-Specify a 2 seconds delay between animation loops
-```
-termcap -D 2000
-```
-
-Render still frames instead of an animated SVG using a specific template
-```
-termcap -s -t gjm8_play
-```
+Run `termcap --tree` for the command tree or `termcap demo --help` for options on a specific command. See also the [template manual](termcap-templates.md).

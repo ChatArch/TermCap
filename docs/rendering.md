@@ -41,7 +41,7 @@ TermCap 将终端媒体处理拆成三层：PTY 录制、终端状态重建、�
 termcap exec --media-output demo.svg -- python demo.py
 ```
 
-这会按顺序完成：运行原命令、写出 `.cast`、按需渲染 SVG/GIF、返回原命令 exit code。多步骤和间隔由外层脚本表达，例如 `bash scripts/workflow.sh`；TermCap 负责忠实记录 PTY，不额外声明进程隔离。
+这会按顺序完成：运行原命令、写出 `.cast`、按需渲染 SVG/GIF、返回原命令 exit code。使用 `demo` 可以将多个独立命令录成一段教程。需要共享 shell 状态时用 `exec -- bash scripts/workflow.sh`。
 
 执行前默认环境可由 ChatEnv 管理：`TERMCAP_EXEC_ENV_SCRIPTS` 是需要 source 的脚本列表（POSIX 下用 `:` 分隔）。如果没有显式配置，TermCap 还会尝试 ChatArch 约定入口 `$CHATARCH_HOME/config/termcap/exec-env.sh` 与 `exec-env.d/*.sh`。
 
@@ -85,7 +85,7 @@ termcap svg2gif demo.svg demo.gif
 
 1. 读取 `--animation-duration`；
 2. 提取 `translateY(...)` 离散关键帧百分比；
-3. 在每个关键帧边界之后确定性冻结动画；
+3. 在每个离散关键帧区间的中点冻结动画；
 4. 等待 `document.fonts.ready` 和两个 animation frame；
 5. 动态增大 Chrome outer window，直到 `innerWidth/innerHeight` 能容纳 `#terminal`；
 6. 截图后校验像素尺寸与 SVG 期望尺寸一致；
@@ -107,7 +107,7 @@ Selenium 的 `set_window_size()` 设置 outer window，并不等于网页 viewpo
 termcap record short.cast -g 80x12 -c "python demo.py"
 ```
 
-TermCap 不默认按最后一帧内容自动裁行，因为早期帧或 `vim`、`htop` 等全屏程序可能使用完整终端区域。
+短教程还可以用 `termcap render demo.cast demo.gif --trim`。裁切按所有帧的最大可见范围计算，保留早期输出、光标和背景色，也保留原来的换行与滚动位置。默认保留完整终端。此选项用于将 CAST 导出为 SVG 动画或 GIF。
 
 ### 黑帧或字体错位
 
@@ -123,3 +123,7 @@ TermCap 不默认按最后一帧内容自动裁行，因为早期帧或 `vim`、
 - 回车原地更新；
 - CAST→SVG、CAST→GIF、SVG→GIF；
 - GIF 尺寸等于 SVG viewBox，帧总时长接近 SVG 时间轴。
+
+## 尺寸与时长
+
+百分比宽高的 SVG 按 viewBox 推算尺寸。高像素密度的截图按比例缩小。设置 `-D 0` 也会保留末帧，GIF 时间单位为 10 毫秒。再次导出时，`-M 0` 可以保留超过默认 3 秒上限的停顿。

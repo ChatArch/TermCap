@@ -5,6 +5,7 @@
 | 能力 | 状态 | 契约 |
 |---|---|---|
 | PTY 录制 | 已实现 | 输出 asciicast v2，支持交互 shell 和 `-c` 单命令 |
+| CLI 教程 | 已实现 | `demo` 逐步录制命令和输出，`--trim` 按所有帧的范围裁掉空白 |
 | Exec wrapper | 已实现 | `termcap exec -- <command>` 执行原命令、保存 CAST/媒体产物并透传 exit code |
 | ChatEnv 接入 | 已实现 | 注册 `termcap` schema，支持 `TERMCAP_EXEC_ENV_SCRIPTS` 管理默认 source 列表 |
 | CAST 重放 | 已实现 | 支持速度和 idle 上限 |
