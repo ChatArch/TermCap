@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="terminal" baseProfile="full" viewBox="0 0 623 319" width="623" version="1.1">
+    <defs>
+        <termtosvg:template_settings xmlns:termtosvg="https://github.com/nbedos/termtosvg">
+            <termtosvg:screen_geometry columns="72" rows="14"/>
+            <termtosvg:animation type="css"/>
+        </termtosvg:template_settings>
+        <style type="text/css" id="generated-style"><![CDATA[#screen {
+                font-family: 'DejaVu Sans Mono', monospace;
+                font-style: normal;
+                font-size: 14px;
+            }
+
+        text {
+            dominant-baseline: text-before-edge;
+            white-space: pre;
+        }
+
+            :root {
+                --animation-duration: 5163ms;
+            }
+
+            @keyframes roll {
+                0.000000%{transform:translateY(0px)}
+16.463297%{transform:translateY(-272px)}
+32.093744%{transform:translateY(-544px)}
+48.557040%{transform:translateY(-816px)}
+64.187488%{transform:translateY(-1088px)}
+80.631416%{transform:translateY(-1360px)}
+100.000000%{transform:translateY(-1360px)}
+            }
+
+            #screen_view {
+                animation-duration: 5163ms;
+                animation-iteration-count:infinite;
+                animation-name:roll;
+                animation-timing-function: steps(1,end);
+                animation-fill-mode: forwards;
+            }
+        ]]></style>
+        <style type="text/css" id="user-style">
+            /* The colors defined below are the default 16 colors used for rendering text of the terminal. Adjust
+               them as needed.
+               gjm8 color theme (source: https://terminal.sexy/) */
+            .foreground {fill: #f8f8f2}
+            .background {fill: #272822}
+            .color0 {fill: #272822}
+            .color1 {fill: #f92672}
+            .color2 {fill: #a6e22e}
+            .color3 {fill: #f4bf75}
+            .color4 {fill: #66d9ef}
+            .color5 {fill: #ae81ff}
+            .color6 {fill: #a1efe4}
+            .color7 {fill: #f8f8f2}
+            .color8 {fill: #75715e}
+            .color9 {fill: #fd971f}
+            .color10 {fill: #383830}
+            .color11 {fill: #49483e}
+            .color12 {fill: #a59f85}
+            .color13 {fill: #f5f4f1}
+            .color14 {fill: #cc6633}
+            .color15 {fill: #f9f8f5}
+        </style>
+    </defs>
+    <rect id="terminalui" class="background" width="100%" height="100%" ry="4.5826941"/>
+    <circle cx="24" cy="23" r="7" class="color1"/>
+    <circle cx="44" cy="23" r="7" class="color3"/>
+    <circle cx="64" cy="23" r="7" class="color2"/>
+    <svg id="screen" width="576" height="238" x="23" y="50" viewBox="0 0 576 238" preserveAspectRatio="xMidYMin slice"><rect class="background" height="100%" width="100%" x="0" y="0"/><defs><g id="g1"><text x="0" textLength="152" lengthAdjust="spacingAndGlyphs" class="color6">$ termcap --version</text></g><g id="g2"><text x="0" textLength="8" lengthAdjust="spacingAndGlyphs" class="background"> </text></g><g id="g3"><text x="0" textLength="104" lengthAdjust="spacingAndGlyphs" class="foreground">termcap 0.2.6</text></g><g id="g4"><text x="0" textLength="360" lengthAdjust="spacingAndGlyphs" class="color6">$ termcap config get general default_template</text></g><g id="g5"><text x="0" textLength="248" lengthAdjust="spacingAndGlyphs" class="foreground">general.default_template = gjm8</text></g><g id="g6"><text x="0" textLength="360" lengthAdjust="spacingAndGlyphs" class="color6">$ termcap config get general default_geometry</text></g><g id="g7"><text x="0" textLength="256" lengthAdjust="spacingAndGlyphs" class="foreground">general.default_geometry = 82x19</text></g></defs><g id="screen_view"><g><use xlink:href="#g1" y="0"/><rect x="0" y="17" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="17"/></g><g><use xlink:href="#g1" y="272"/><use xlink:href="#g3" y="289"/><rect x="0" y="306" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="306"/></g><g><use xlink:href="#g1" y="544"/><use xlink:href="#g3" y="561"/><use xlink:href="#g4" y="578"/><rect x="0" y="595" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="595"/></g><g><use xlink:href="#g1" y="816"/><use xlink:href="#g3" y="833"/><use xlink:href="#g4" y="850"/><use xlink:href="#g5" y="867"/><rect x="0" y="884" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="884"/></g><g><use xlink:href="#g1" y="1088"/><use xlink:href="#g3" y="1105"/><use xlink:href="#g4" y="1122"/><use xlink:href="#g5" y="1139"/><use xlink:href="#g6" y="1156"/><rect x="0" y="1173" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="1173"/></g><g><use xlink:href="#g1" y="1360"/><use xlink:href="#g3" y="1377"/><use xlink:href="#g4" y="1394"/><use xlink:href="#g5" y="1411"/><use xlink:href="#g6" y="1428"/><use xlink:href="#g7" y="1445"/><rect x="0" y="1462" width="8" height="17" class="foreground"/><use xlink:href="#g2" y="1462"/></g></g></svg>
+</svg>
