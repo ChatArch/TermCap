@@ -1,5 +1,6 @@
 """Browser-backed SVG and asciicast to GIF conversion."""
 
+import base64
 import math
 import os
 import re
@@ -236,103 +237,127 @@ def _create_chrome_driver(progress: ProgressCallback = None):
     return webdriver.Chrome(service=service, options=options)
 
 
-def _prepare_svg_page(driver, width: int, height: int) -> None:
-    driver.execute_script(
-        """
-const width = arguments[0];
-const height = arguments[1];
-const root = document.getElementById('terminal') || document.querySelector('svg');
-document.documentElement.style.margin = '0';
-document.documentElement.style.padding = '0';
-document.documentElement.style.background = 'transparent';
-document.body.style.margin = '0';
-document.body.style.padding = '0';
-document.body.style.background = 'transparent';
-if (root) {
-  root.setAttribute('width', width);
-  root.setAttribute('height', height);
-  root.style.width = `${width}px`;
-  root.style.height = `${height}px`;
-  root.style.display = 'block';
-  root.style.overflow = 'hidden';
-}
-""",
-        width,
-        height,
-    )
-    ensure_viewport_fits(driver, width, height)
-    driver.execute_async_script(
-        """
+def _open_svg(driver, url: str, width: int, height: int):
+    """Lay out the SVG itself at its intrinsic size before any animation runs."""
+    driver.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {
+        "width": width, "height": height, "deviceScaleFactor": 1, "mobile": False,
+    })
+    # Transparent pixels let us distinguish missing raster rows from white themes.
+    driver.execute_cdp_cmd("Emulation.setDefaultBackgroundColorOverride", {
+        "color": {"r": 0, "g": 0, "b": 0, "a": 0},
+    })
+    driver.get(url)
+    layout = driver.execute_async_script("""
 const done = arguments[arguments.length - 1];
-const fontsReady = document.fonts && document.fonts.ready
-  ? document.fonts.ready
-  : Promise.resolve();
-fontsReady.then(() => requestAnimationFrame(() => requestAnimationFrame(done)));
-"""
-    )
+const svg = document.documentElement;
+if (!(svg instanceof SVGSVGElement)) {
+    done(null);
+} else {
+    document.fonts.ready.then(() => {
+        const box = svg.getBoundingClientRect();
+        // Only check opacity where TermCap painted a solid terminal background.
+        // Custom SVGs and rounded window corners can be transparent by design.
+        const bg = svg.querySelector('#screen > rect.background:first-child');
+        let opaque = null;
+        if (bg && svg.querySelector('#generated-style') && svg.querySelector('#screen_view')) {
+            const style = getComputedStyle(bg);
+            if (style.fill.startsWith('rgb(') && style.fillOpacity === '1' && style.opacity === '1') {
+                const r = bg.getBoundingClientRect();
+                opaque = [Math.ceil(r.left), Math.ceil(r.top), Math.floor(r.right), Math.floor(r.bottom)];
+            }
+        }
+        done({viewport: [innerWidth, innerHeight], scale: devicePixelRatio,
+              root: [box.x, box.y, Math.round(box.width), Math.round(box.height)], opaque});
+    });
+}
+""")
+    if not layout:
+        raise ValueError("Expected a standalone SVG document")
+    if (layout["viewport"] != [width, height] or layout["scale"] != 1
+            or layout["root"] != [0, 0, width, height]):
+        raise RuntimeError(f"SVG layout mismatch: expected {width}x{height} at 1x, got {layout}")
+    return layout["opaque"]
 
 
-def _freeze_svg_at(driver, sample_time_ms: float, duration_ms: float) -> None:
-    driver.execute_async_script(
-        """
-const sampleTime = arguments[0];
-const duration = arguments[1];
+def _freeze_svg_at(driver, sample_time_ms: float) -> None:
+    # Keep the SVG's own delay, easing, transforms and clipping intact.
+    driver.execute_async_script("""
+const time = arguments[0];
 const done = arguments[arguments.length - 1];
-const screenView = document.getElementById('screen_view');
-if (screenView) {
-  screenView.style.animationPlayState = 'paused';
-  screenView.style.animationDelay = '0ms';
-  screenView.style.animationDuration = `${duration}ms`;
-  screenView.style.animationTimingFunction = 'steps(1,end)';
-  screenView.style.animationFillMode = 'both';
-}
-let controlledScreenView = false;
 for (const animation of document.getAnimations()) {
-  try {
     animation.pause();
-    animation.currentTime = sampleTime;
-    const target = animation.effect && animation.effect.target;
-    if (screenView && target === screenView) {
-      controlledScreenView = true;
-    }
-  } catch (_) {
-    // Some script-driven animations do not expose a writable currentTime.
-  }
+    animation.currentTime = time;
 }
-if (screenView && !controlledScreenView) {
-  screenView.style.animationDelay = `-${sampleTime}ms`;
-}
-const fontsReady = document.fonts && document.fonts.ready
-  ? document.fonts.ready
-  : Promise.resolve();
-fontsReady.then(() => requestAnimationFrame(() => requestAnimationFrame(done)));
-""",
-        float(sample_time_ms),
-        float(duration_ms),
-    )
+requestAnimationFrame(() => requestAnimationFrame(done));
+""", float(sample_time_ms))
 
 
-def _capture_svg_element(driver, width: int, height: int) -> Image.Image:
-    element = driver.find_element("css selector", "#terminal, svg")
-    image = Image.open(BytesIO(element.screenshot_as_png)).convert("RGB")
-    if image.width < width or image.height < height:
-        ensure_viewport_fits(driver, width, height)
-        image = Image.open(BytesIO(element.screenshot_as_png)).convert("RGB")
-    if image.width < width or image.height < height:
+def _capture_svg_frame(driver, width: int, height: int, opaque=None) -> Image.Image:
+    """Capture the complete CSS viewport, without WebDriver element scrolling."""
+    result = driver.execute_cdp_cmd("Page.captureScreenshot", {
+        "format": "png", "fromSurface": True, "captureBeyondViewport": True,
+        "clip": {"x": 0, "y": 0, "width": width, "height": height, "scale": 1},
+    })
+    with Image.open(BytesIO(base64.b64decode(result["data"]))) as png:
+        frame = png.convert("RGBA")
+
+    # A compositor can return a correctly sized PNG with unpainted rows.
+    # Re-read the frozen viewport through WebDriver in that case. A white
+    # background can be intentional, so never discard a frame by colour alone.
+    retry_needed = frame.size != (width, height)
+    if opaque:
+        left, top, right, bottom = opaque
+        if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+            raise RuntimeError(f"Invalid SVG terminal area {opaque} for {width}x{height}")
+        if not retry_needed:
+            bottom_strip = frame.crop((left, max(top, bottom - 3), right, bottom))
+            retry_needed = (frame.getchannel("A").crop(opaque).getextrema()[0] < 255
+                            or bottom_strip.convert("L").getextrema()[0] == 255)
+    if retry_needed:
+        with Image.open(BytesIO(driver.get_screenshot_as_png())) as retry:
+            frame = retry.convert("RGBA")
+    if frame.size != (width, height):
         raise RuntimeError(
-            "Captured SVG frame is incomplete: "
-            f"captured={image.width}x{image.height}, expected={width}x{height}"
+            f"Incomplete SVG frame: captured {frame.width}x{frame.height}, expected {width}x{height}"
         )
-    if image.size != (width, height):
-        # A HiDPI screenshot can cover the entire element in device pixels.
-        # Cropping its top left loses the rightmost columns and bottom rows.
-        if image.width * height != image.height * width:
-            raise RuntimeError(
-                f"Unexpected SVG frame aspect ratio: captured={image.width}x{image.height}, "
-                f"expected={width}x{height}"
-            )
-        image = image.resize((width, height), Image.Resampling.LANCZOS)
-    return image.convert("P", palette=Image.ADAPTIVE)
+    alpha = frame.getchannel("A")
+    if opaque and alpha.crop(opaque).getextrema()[0] < 255:
+        raise RuntimeError(f"Incomplete SVG frame: unexpected transparency in terminal area {opaque}")
+
+    # Always reserve the same index, even when the first frame is opaque.
+    # Pillow can give simple images a short palette that omits index 255.
+    palette = frame.convert("RGB").quantize(colors=255)
+    if alpha.getextrema()[0] < 128:
+        palette.paste(255, mask=alpha.point(lambda a: 255 if a < 128 else 0))
+        palette.info["transparency"] = 255
+    return palette
+
+
+def _write_gif(images, output_path, frame_durations, loop):
+    if any("transparency" in image.info for image in images):
+        # With disposal=2 Pillow compares a new frame to the previous clear
+        # colour. If that colour is also used by a solid background, the
+        # encoder can omit entire rows and turn them transparent on playback.
+        used = set()
+        for image in images:
+            palette = bytes(image.getpalette()[:765])
+            used.update(palette[i:i + 3] for i in range(0, len(palette), 3))
+        clear = next(i.to_bytes(3, "big") for i in range(len(used) + 1)
+                     if i.to_bytes(3, "big") not in used)
+        for image in images:
+            palette = bytes(image.getpalette()[:765]).ljust(765, b"\0")
+            image.putpalette(palette + clear)
+            image.info["transparency"] = 255
+    images[0].save(
+        output_path,
+        format="GIF",
+        save_all=True,
+        append_images=images[1:],
+        duration=frame_durations,
+        loop=loop,
+        optimize=False,
+        disposal=2,
+    )
 
 
 def convert_svg_to_gif(
@@ -367,26 +392,18 @@ def convert_svg_to_gif(
         sample_times, frame_durations = build_sampling_plan(duration_ms, fps, speed)
         _notify(progress, f"按 {fps} FPS 采样 {len(sample_times)} 帧")
 
-    html = (
-        "<!doctype html><html><head><meta charset=\"utf-8\"></head>"
-        "<body style=\"margin:0;padding:0;background:transparent;\">"
-        f"{svg_content}</body></html>"
-    )
-
     with tempfile.TemporaryDirectory(prefix="termcap-svg2gif-") as temp_dir:
         temp_path = Path(temp_dir)
-        (temp_path / "scene.html").write_text(html, encoding="utf-8")
+        (temp_path / "scene.svg").write_text(svg_content, encoding="utf-8")
         driver = _create_chrome_driver(progress=progress)
         images: List[Image.Image] = []
         try:
             with _serve_directory(temp_path) as server_url:
-                driver.set_window_size(max(200, width + 32), max(200, height + 180))
-                driver.get(f"{server_url}/scene.html")
-                _prepare_svg_page(driver, width, height)
+                opaque = _open_svg(driver, f"{server_url}/scene.svg", width, height)
                 _notify(progress, "渲染 GIF 帧")
                 for sample_time in sample_times:
-                    _freeze_svg_at(driver, sample_time, duration_ms)
-                    images.append(_capture_svg_element(driver, width, height))
+                    _freeze_svg_at(driver, sample_time)
+                    images.append(_capture_svg_frame(driver, width, height, opaque))
         finally:
             driver.quit()
 
@@ -395,16 +412,7 @@ def convert_svg_to_gif(
 
     _notify(progress, "写入 GIF")
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    images[0].save(
-        output_path,
-        format="GIF",
-        save_all=True,
-        append_images=images[1:],
-        duration=frame_durations,
-        loop=loop,
-        optimize=False,
-        disposal=2,
-    )
+    _write_gif(images, output_path, frame_durations, loop)
     # Pillow merges identical consecutive images during GIF encoding.
     with Image.open(output_path) as result:
         return result.n_frames, float(sum(frame_durations))

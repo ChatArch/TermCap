@@ -33,19 +33,22 @@ termcap --tree-brief
 ## 录一段 CLI 教程
 
 ```bash
-termcap demo -g 72x14 -t window_frame --trim -o tour.cast --render gif \
+termcap demo -g 72x14 -t window_frame -o tour.cast --render svg \
   -c 'termcap --version' \
   -c 'termcap config get general default_template' \
   -c 'termcap config get general default_geometry'
+termcap svg2gif tour.svg tour.gif
 ```
+
+保留原始终端尺寸时，省略 `--trim`。这里的 72 列 × 14 行占 576×238 像素，加上窗口边框后，`tour.svg` 和 `tour.gif` 同为 623×319 像素。
 
 每条命令执行一次。回放时先看到命令，稍作停顿后出现真实输出。把各个 `-c` 换成自己的 CLI 即可。用 `termcap replay tour.cast` 重放，或分享 `tour.gif`。
 
-![三条真实 CLI 命令的录制结果](assets/examples/tour.gif)
+[![三条真实 CLI 命令的录制结果](assets/examples/tour.gif)](assets/examples/tour.svg)
 
 - 每个 `-c` 启动独立进程。引号可以把带空格的参数组合起来。管道、重定向和变量展开需要显式调用 shell。想保留 `cd` 等环境变化时，用 `termcap record session.cast` 进入同一个交互 shell。
 - `--pause 1.2` 让回放在每条命令显示后、下一步开始前分别停留 1.2 秒，默认 0.8 秒。执行时无需等待。遇到失败会停止后续步骤，保留已录制的 CAST 并返回子进程的退出码。
-- `--trim` 依据所有帧裁掉右侧和底部的空白。原始 CAST 仍保留完整终端尺寸。用 `termcap render tour.cast tour.svg --trim -t window_frame` 可以重新导出，无需再执行命令。
+- `--trim` 依据所有帧裁掉右侧和底部的空白。原始 CAST 仍保留完整终端尺寸。用 `termcap render tour.cast compact.svg --trim -t window_frame` 可以重新导出，无需再执行命令。
 - 子进程的标准输出和错误输出在 PTY 中合并。TermCap 自身的录制提示写到标准错误。可以给 `demo` 和 `exec` 加 `--no-env-script` 禁用启动脚本。
 
 只执行可信的命令。`demo` 和 `exec --show-command` 会明文记录命令参数。所有模式都可能录到终端回显、文件路径和输出中的秘密。浏览器可能运行 SVG 内的脚本，请使用可信的 SVG 和模板。

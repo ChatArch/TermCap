@@ -83,13 +83,11 @@ termcap svg2gif demo.svg demo.gif
 
 For TermCap/termtosvg-style SVGs, the converter:
 
-1. reads `--animation-duration`;
-2. extracts discrete `translateY(...)` keyframe percentages;
-3. freezes the animation at the midpoint of each discrete keyframe interval;
-4. waits for `document.fonts.ready` and two animation frames;
-5. grows the Chrome outer window until `innerWidth/innerHeight` contain `#terminal`;
-6. verifies captured pixel dimensions against the expected SVG size;
-7. quantizes frame delays to GIF's 10ms precision while compensating cumulative error.
+1. opens the SVG as a standalone document using its full outer dimensions and a device scale factor of 1,
+2. checks the viewport, SVG bounds and origin, then waits for fonts,
+3. samples the midpoint of each discrete keyframe interval and waits for two animation frames,
+4. captures the entire viewport, including the title bar, last terminal row and border, and
+5. verifies the captured size and opacity of the solid terminal area before writing GIF frames in 10 ms units.
 
 Generic SVGs without recognizable discrete keyframes fall back to uniform `--fps` sampling.
 
@@ -97,7 +95,7 @@ Generic SVGs without recognizable discrete keyframes fall back to uniform `--fps
 
 ### Bottom or right edge is clipped
 
-Selenium `set_window_size()` controls the outer window, not the page viewport. TermCap reads `window.innerWidth/innerHeight` and grows the outer window dynamically. If the viewport still cannot contain the SVG, conversion fails instead of silently writing an incomplete GIF.
+Use `termcap svg2gif demo.svg demo.gif` to match the original SVG. For example, a 96×20 session with the `window_frame` theme has a 768×340 terminal inside an 815×421 window. The GIF keeps all 815×421 pixels. If the screenshot is the wrong size, has unexpected transparent regions in a solid terminal or shows a white strip at the bottom, TermCap reads the same paused viewport again. Invalid dimensions or missing opacity after the retry stop the export. A white theme is valid.
 
 ### Large blank area inside the terminal
 
@@ -126,4 +124,4 @@ Cover at least:
 
 ## Dimensions and timing
 
-Relative SVG sizes use the viewBox. HiDPI screenshots are scaled to the target dimensions. Setting `-D 0` still shows the final frame. GIF has a 10 ms time unit. Set `-M 0` on re-export to keep pauses longer than the default three-second idle limit.
+Relative SVG sizes use the viewBox. HiDPI displays also render at 1×. Setting `-D 0` still shows the final frame. GIF has a 10 ms time unit. Set `-M 0` on re-export to keep pauses longer than the default three-second idle limit.

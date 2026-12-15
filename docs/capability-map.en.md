@@ -14,7 +14,7 @@
 | Still SVG frames | Implemented | Writes one independent SVG per terminal state |
 | CAST → GIF | Implemented | Reuses the SVG intermediate representation and timeline |
 | SVG → GIF | Implemented | Keyframe-first sampling with FPS fallback for generic SVGs |
-| Viewport correction | Implemented | Grows the viewport or fails explicitly when capture would be incomplete |
+| Viewport correction | Implemented | Matches the full SVG window at 1× and checks the captured frame |
 | Built-in templates | Implemented | Ships 16 templates in wheel package data |
 | MkDocs documentation | Implemented | Suffix-based Chinese/English i18n, CLI tree, and task-oriented navigation |
 

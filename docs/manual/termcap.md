@@ -7,7 +7,7 @@ TermCap 在伪终端中运行程序，把终端输出和时间写入 asciicast v
 下面的教程先显示 TermCap 版本，再展示如何查看回放选项。运行后可得到 `lesson.cast` 和 `lesson.svg`。
 
 ```bash
-termcap demo -o lesson.cast -g 88x18 --pause 1 --trim --media-output lesson.svg \
+termcap demo -o lesson.cast -g 88x18 --pause 1 --media-output lesson.svg \
   -c 'termcap --version' \
   -c 'termcap replay --help'
 termcap replay lesson.cast --speed 1.5 --idle-time-limit 2
@@ -23,7 +23,7 @@ termcap replay lesson.cast --speed 1.5 --idle-time-limit 2
 
 ```bash
 termcap exec -o check.cast -- python3 --version
-termcap exec -o hello.cast --show-command --trim --render svg -- python3 -c 'print("hello")'
+termcap exec -o hello.cast --show-command --render svg -- python3 -c 'print("hello")'
 ```
 
 把 TermCap 选项放在 `--` 前面，后面照常写程序名和参数。`exec` 默认只录制终端输出，不另存命令行参数。加 `--show-command` 会在回放中显示命令。程序自行打印的参数仍会出现在录制里。
@@ -45,8 +45,8 @@ termcap record -g 80x24 session.cast
 ## 重新导出动画或静帧
 
 ```bash
-termcap render lesson.cast tutorial.svg --trim -t window_frame -m 17 -M 2000 -D 1200
-termcap render lesson.cast tutorial.gif --trim --speed 1.5
+termcap render lesson.cast tutorial.svg -t window_frame -m 17 -M 2000 -D 1200
+termcap render lesson.cast tutorial.gif -t window_frame --speed 1.5
 termcap svg2gif tutorial.svg from-svg.gif --loop 0
 termcap render lesson.cast frames --still-frames
 ```

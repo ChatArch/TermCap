@@ -47,11 +47,14 @@ termcap --tree-brief
 ## 录一段 CLI 教程
 
 ```bash
-termcap demo -g 72x14 -t window_frame --trim -o tour.cast --render gif \
+termcap demo -g 72x14 -t window_frame -o tour.cast --render svg \
   -c 'termcap --version' \
   -c 'termcap config get general default_template' \
   -c 'termcap config get general default_geometry'
+termcap svg2gif tour.svg tour.gif
 ```
+
+保留原始终端尺寸时，省略 `--trim`。这里的 72 列 × 14 行占 576×238 像素，加上窗口边框后，`tour.svg` 和 `tour.gif` 同为 623×319 像素。
 
 每条命令执行一次。回放时先看到命令，稍作停顿后出现真实输出。把各个 `-c` 换成自己的 CLI 即可。用 `termcap replay tour.cast` 重放，或分享 `tour.gif`。
 

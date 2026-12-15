@@ -1,3 +1,4 @@
+import base64
 from io import BytesIO
 from unittest.mock import Mock
 
@@ -5,7 +6,9 @@ import pytest
 from PIL import Image
 
 from termcap.gif_converter import (
-    _capture_svg_element,
+    _capture_svg_frame,
+    _open_svg,
+    _write_gif,
     build_keyframe_sampling_plan,
     build_sampling_plan,
     ensure_viewport_fits,
@@ -57,19 +60,39 @@ def test_relative_dimensions_use_viewbox_and_absolute_axis():
     assert infer_svg_size('<svg width="320px" height="100%" viewBox="0 0 640 222"/>') == (320, 111)
 
 
-def test_hidpi_capture_preserves_bottom_right_and_rejects_partial_frames():
+def _driver_with_png(image):
     driver = Mock()
-    screenshot = Image.new("RGB", (128, 64), "blue")
-    screenshot.paste("red", (96, 32, 128, 64))
     buffer = BytesIO()
-    screenshot.save(buffer, format="PNG")
-    driver.find_element.return_value.screenshot_as_png = buffer.getvalue()
-    frame = _capture_svg_element(driver, 64, 32).convert("RGB")
-    assert frame.size == (64, 32)
-    assert frame.getpixel((0, 0)) == (0, 0, 255)
-    assert frame.getpixel((63, 31)) == (255, 0, 0)
-    with pytest.raises(RuntimeError, match="aspect ratio"):
-        _capture_svg_element(driver, 64, 64)
+    image.save(buffer, format="PNG")
+    driver.execute_cdp_cmd.return_value = {"data": base64.b64encode(buffer.getvalue()).decode()}
+    driver.get_screenshot_as_png.return_value = buffer.getvalue()
+    return driver
+
+
+def test_capture_rejects_partial_images_even_when_padded_to_full_size():
+    partial = Image.new("RGBA", (128, 32), "white")
+    with pytest.raises(RuntimeError, match="captured 128x32"):
+        _capture_svg_frame(_driver_with_png(partial), 128, 64)
+
+    padded = Image.new("RGBA", (128, 64), (255, 255, 255, 0))
+    padded.paste(partial)
+    with pytest.raises(RuntimeError, match="unexpected transparency"):
+        _capture_svg_frame(_driver_with_png(padded), 128, 64, [0, 0, 128, 64])
+    frame = _capture_svg_frame(_driver_with_png(padded), 128, 64, [0, 0, 128, 32])
+    assert frame.convert("RGBA").getpixel((1, 1)) == (255, 255, 255, 255)
+    assert frame.convert("RGBA").getpixel((1, 63))[3] == 0
+
+
+@pytest.mark.parametrize("field,value", [
+    ("viewport", [640, 360]), ("root", [0, 6, 640, 320]), ("scale", 2),
+])
+def test_mismatched_viewport_origin_or_density_fails_before_capture(field, value):
+    driver = Mock()
+    layout = {"viewport": [640, 320], "root": [0, 0, 640, 320], "scale": 1, "opaque": None}
+    layout[field] = value
+    driver.execute_async_script.return_value = layout
+    with pytest.raises(RuntimeError, match="SVG layout mismatch"):
+        _open_svg(driver, "scene.svg", 640, 320)
 
 
 def test_extract_keyframe_percentages_handles_normal_css_spacing():
@@ -125,3 +148,50 @@ def test_ensure_viewport_fits_grows_outer_window_to_target_size():
     assert metrics["innerWidth"] >= 640
     assert metrics["innerHeight"] >= 410
     assert driver.resize_calls
+
+def test_low_colour_frames_can_gain_and_lose_transparent_corners(tmp_path):
+    frames = []
+    for corner in ("white", "transparent", "white"):
+        image = Image.new("RGBA", (48, 32), "navy")
+        image.paste((0, 0, 0, 0) if corner == "transparent" else "white", (0, 0, 4, 4))
+        frames.append(_capture_svg_frame(_driver_with_png(image), 48, 32))
+    path = tmp_path / "transparency.gif"
+    _write_gif(frames, path, [100, 100, 100], 0)
+    with Image.open(path) as result:
+        assert result.n_frames == 3
+        for index, alpha in enumerate((255, 0, 255)):
+            result.seek(index)
+            rgba = result.convert("RGBA")
+            assert rgba.getpixel((0, 0))[3] == alpha
+            assert rgba.getpixel((47, 31)) == (0, 0, 128, 255)
+
+@pytest.mark.parametrize("padding", ["white", (255, 255, 255, 0)])
+def test_recover_missing_lower_half_from_frozen_viewport(padding):
+    intact = Image.new("RGBA", (160, 100), "#20222b")
+    intact.paste("yellow", (110, 91, 160, 100))
+    padded = intact.copy()
+    padded.paste(padding, (0, 50, 160, 100))
+    driver = _driver_with_png(padded)
+    driver.get_screenshot_as_png.return_value = _driver_with_png(intact).get_screenshot_as_png.return_value
+    result = _capture_svg_frame(driver, 160, 100, [0, 0, 160, 100])
+    assert result.convert("RGBA").tobytes() == intact.tobytes()
+    driver.get_screenshot_as_png.assert_called_once()
+
+
+def test_changing_palette_keeps_black_terminal_background_opaque(tmp_path):
+    frames = []
+    for color in ("red", "yellow", "green"):
+        image = Image.new("RGBA", (48, 32), "black")
+        image.paste((0, 0, 0, 0), (0, 0, 2, 2))
+        image.paste(color, (20, 10, 25, 12))
+        frames.append(_capture_svg_frame(_driver_with_png(image), 48, 32))
+    path = tmp_path / "black.gif"
+    _write_gif(frames, path, [100] * len(frames), 0)
+    with Image.open(path) as result:
+        assert result.n_frames == 3
+        for index in range(result.n_frames):
+            result.seek(index)
+            rgba = result.convert("RGBA")
+            assert rgba.getpixel((0, 0))[3] == 0
+            assert rgba.getpixel((47, 31)) == (0, 0, 0, 255)
+            assert rgba.getpixel((20, 10)) == frames[index].convert("RGBA").getpixel((20, 10))
