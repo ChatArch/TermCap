@@ -1,7 +1,4 @@
-import platformdirs
-from pathlib import Path
+from termcap.config.paths import chatarch_home
 
-# dirs
-TERMCAP_CACHE_DIR = Path(platformdirs.user_cache_dir('termcap'))
-TERMCAP_CONFIG_DIR = Path(platformdirs.user_config_dir('termcap'))
-
+TERMCAP_CACHE_DIR = chatarch_home() / 'cache' / 'termcap'
+TERMCAP_CONFIG_DIR = chatarch_home() / 'config' / 'termcap'
