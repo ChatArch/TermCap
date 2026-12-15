@@ -1,8 +1,9 @@
 """Browser-backed SVG and asciicast to GIF conversion."""
 
 import math
+import os
 import re
-import socket
+import shutil
 import tempfile
 import threading
 import time
@@ -15,7 +16,6 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from lxml import etree
 from PIL import Image
-from platformdirs import user_cache_dir
 
 from termcap.parser.asciicast import read_records
 from termcap.renderer import render_animation
@@ -40,7 +40,9 @@ def parse_animation_duration_ms(svg_content: str) -> Optional[float]:
 def _parse_svg_length(value: Optional[str]) -> Optional[float]:
     if not value:
         return None
-    match = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)", value)
+    # Percentages and other relative units depend on the embedding viewport.
+    # Use the viewBox to size those axes instead of treating e.g. 100% as 100px.
+    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)(?:px)?\s*", value, re.IGNORECASE)
     return float(match.group(1)) if match else None
 
 
@@ -83,23 +85,17 @@ def quantize_durations_ms(durations_ms: Sequence[float]) -> List[int]:
     if not durations_ms:
         return []
 
-    target_total = max(10, int(round(sum(durations_ms) / 10.0)) * 10)
+    target_total = max(len(durations_ms), round(sum(durations_ms) / 10.0)) * 10
     quantized: List[int] = []
-    carry_ms = 0.0
-    for duration in durations_ms[:-1]:
-        corrected = duration + carry_ms
-        actual_ms = max(10, int(round(corrected / 10.0)) * 10)
-        carry_ms = corrected - actual_ms
-        quantized.append(actual_ms)
-
-    last = target_total - sum(quantized)
-    if last < 10 and quantized:
-        deficit = 10 - last
-        donor = max(range(len(quantized)), key=quantized.__getitem__)
-        transferable = min(deficit, max(0, quantized[donor] - 10))
-        quantized[donor] -= transferable
-        last += transferable
-    quantized.append(max(10, last))
+    elapsed = 0.0
+    previous = 0
+    for index, duration in enumerate(durations_ms):
+        elapsed += duration
+        # Reserve one centisecond for every remaining frame, including the last.
+        latest = target_total - 10 * (len(durations_ms) - index - 1)
+        boundary = min(latest, max(previous + 10, round(elapsed / 10.0) * 10))
+        quantized.append(boundary - previous)
+        previous = boundary
     return quantized
 
 
@@ -131,7 +127,7 @@ def build_keyframe_sampling_plan(
     duration_ms: float,
     percentages: Sequence[float],
     speed: float,
-) -> Tuple[List[int], List[int]]:
+) -> Tuple[List[float], List[int]]:
     """Build one GIF frame per discrete terminal keyframe interval."""
     speed = _validate_sampling_args(1, speed)
     duration_ms = max(1.0, float(duration_ms))
@@ -141,14 +137,13 @@ def build_keyframe_sampling_plan(
     if values[-1] != 100.0:
         values.append(100.0)
 
-    sample_times = [
-        min(int(duration_ms - 1), int(math.ceil(duration_ms * value / 100.0)))
-        for value in values[:-1]
-    ]
-    raw_durations = [
-        duration_ms * (values[index + 1] - values[index]) / 100.0 / speed
-        for index in range(len(values) - 1)
-    ]
+    # Seek inside each step. Rounding up to whole milliseconds can skip a short
+    # interval entirely, or land on the previous step at a CSS rounding boundary.
+    boundaries = [duration_ms * value / 100.0 for value in values]
+    sample_times, raw_durations = [], []
+    for start, end in zip(boundaries, boundaries[1:]):
+        sample_times.append((start + end) / 2.0)
+        raw_durations.append((end - start) / speed)
     return sample_times, quantize_durations_ms(raw_durations)
 
 
@@ -202,15 +197,11 @@ def _serve_directory(directory: Path):
             return
 
     handler = partial(QuietHandler, directory=str(directory))
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{port}"
+        yield f"http://127.0.0.1:{server.server_port}"
     finally:
         server.shutdown()
         server.server_close()
@@ -222,27 +213,26 @@ def _create_chrome_driver(progress: ProgressCallback = None):
         from selenium import webdriver
         from selenium.webdriver.chrome.options import Options
         from selenium.webdriver.chrome.service import Service
-        from webdriver_manager.chrome import ChromeDriverManager
-        from webdriver_manager.core.driver_cache import DriverCacheManager
     except ImportError as exc:
         raise RuntimeError(
             "GIF backend dependencies are missing. Reinstall TermCap or install "
-            "selenium, webdriver-manager, and pillow."
+            "selenium and pillow."
         ) from exc
 
     _notify(progress, "启动 Chrome 渲染后端")
     options = Options()
     options.add_argument("--headless=new")
     options.add_argument("--disable-gpu")
-    options.add_argument("--no-sandbox")
+    if os.geteuid() == 0:
+        options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
     options.add_argument("--hide-scrollbars")
+    options.add_argument("--force-device-scale-factor=1")
 
-    cache_root = Path(user_cache_dir("termcap", "termcap")) / "webdriver"
-    cache_root.mkdir(parents=True, exist_ok=True)
-    cache = DriverCacheManager(root_dir=str(cache_root))
+    # Prefer an installed driver for offline runs. Otherwise Selenium Manager
+    # resolves the browser version and reuses its own cross-project cache.
     _notify(progress, "准备 ChromeDriver")
-    service = Service(ChromeDriverManager(cache_manager=cache).install())
+    service = Service(executable_path=shutil.which("chromedriver"))
     return webdriver.Chrome(service=service, options=options)
 
 
@@ -282,7 +272,7 @@ fontsReady.then(() => requestAnimationFrame(() => requestAnimationFrame(done)));
     )
 
 
-def _freeze_svg_at(driver, sample_time_ms: int, duration_ms: float) -> None:
+def _freeze_svg_at(driver, sample_time_ms: float, duration_ms: float) -> None:
     driver.execute_async_script(
         """
 const sampleTime = arguments[0];
@@ -317,24 +307,31 @@ const fontsReady = document.fonts && document.fonts.ready
   : Promise.resolve();
 fontsReady.then(() => requestAnimationFrame(() => requestAnimationFrame(done)));
 """,
-        int(sample_time_ms),
+        float(sample_time_ms),
         float(duration_ms),
     )
 
 
 def _capture_svg_element(driver, width: int, height: int) -> Image.Image:
     element = driver.find_element("css selector", "#terminal, svg")
-    image = Image.open(BytesIO(element.screenshot_as_png)).convert("RGBA")
+    image = Image.open(BytesIO(element.screenshot_as_png)).convert("RGB")
     if image.width < width or image.height < height:
         ensure_viewport_fits(driver, width, height)
-        image = Image.open(BytesIO(element.screenshot_as_png)).convert("RGBA")
+        image = Image.open(BytesIO(element.screenshot_as_png)).convert("RGB")
     if image.width < width or image.height < height:
         raise RuntimeError(
             "Captured SVG frame is incomplete: "
             f"captured={image.width}x{image.height}, expected={width}x{height}"
         )
     if image.size != (width, height):
-        image = image.crop((0, 0, width, height))
+        # A HiDPI screenshot can cover the entire element in device pixels.
+        # Cropping its top left loses the rightmost columns and bottom rows.
+        if image.width * height != image.height * width:
+            raise RuntimeError(
+                f"Unexpected SVG frame aspect ratio: captured={image.width}x{image.height}, "
+                f"expected={width}x{height}"
+            )
+        image = image.resize((width, height), Image.Resampling.LANCZOS)
     return image.convert("P", palette=Image.ADAPTIVE)
 
 
@@ -400,6 +397,7 @@ def convert_svg_to_gif(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     images[0].save(
         output_path,
+        format="GIF",
         save_all=True,
         append_images=images[1:],
         duration=frame_durations,
@@ -407,7 +405,9 @@ def convert_svg_to_gif(
         optimize=False,
         disposal=2,
     )
-    return len(images), float(duration_ms) / float(speed)
+    # Pillow merges identical consecutive images during GIF encoding.
+    with Image.open(output_path) as result:
+        return result.n_frames, float(sum(frame_durations))
 
 
 def convert_cast_to_gif(
@@ -421,6 +421,7 @@ def convert_cast_to_gif(
     fps: int = 20,
     loop: int = 0,
     progress: ProgressCallback = None,
+    trim: bool = False,
 ) -> Tuple[int, float]:
     """Render an asciicast to an intermediate SVG, then convert it to GIF."""
     _notify(progress, "读取 CAST")
@@ -441,6 +442,7 @@ def convert_cast_to_gif(
             min_duration,
             max_duration,
             loop_delay,
+            trim=trim,
         )
         return convert_svg_to_gif(
             temp_svg,

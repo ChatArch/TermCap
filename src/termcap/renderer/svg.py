@@ -58,6 +58,7 @@ def make_text_tag(column, attributes, text, cell_width):
     text_tag_attributes = {
         'x': str(column * cell_width),
         'textLength': str(wcswidth(text) * cell_width),
+        'lengthAdjust': 'spacingAndGlyphs',
     }
     if attributes['bold']:
         text_tag_attributes['font-weight'] = 'bold'
@@ -170,6 +171,13 @@ def resize_template(template_content: bytes, columns: int, rows: int, cell_width
         raise TemplateError('svg element with id "screen" not found')
     _scale_element(screen, template_columns, template_rows, columns, rows, cell_width, cell_height)
 
+    # Plain themes leave a small gutter below the last line. Paint it with
+    # the terminal background so it does not become a white stripe in GIF.
+    if (root.get("viewBox") == f"0 0 {columns * cell_width} {rows * cell_height + 2}"
+            and screen.getparent() is root):
+        root.insert(root.index(screen), etree.Element("rect", {
+            "class": "background", "width": "100%", "height": "100%",
+        }))
     return root
 
 def _scale_element(element, template_columns, template_rows, columns, rows, cell_width, cell_height):
@@ -217,7 +225,8 @@ def embed_css(root, timings, animation_duration):
 
         transforms = []
         last_offset = None
-        transform_format = "{time:.3f}%{{transform:translateY({offset}px)}}"
+        # Three decimals can collapse adjacent keyframes on long recordings.
+        transform_format = "{time:.6f}%{{transform:translateY({offset}px)}}"
         for time, offset in sorted(timings.items()):
             transforms.append(
                 transform_format.format(
