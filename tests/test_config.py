@@ -118,3 +118,25 @@ def test_chatenv_provider_registers_termcap_schema():
     assert TermCapConfig.get_storage_name() == "TermCap"
     assert "termcap" in TermCapConfig._aliases
     assert "TERMCAP_EXEC_ENV_SCRIPTS" in TermCapConfig.get_fields()
+
+
+def test_chatarch_home_respects_isolation_and_imports_legacy_settings_once(monkeypatch, tmp_path):
+    from termcap.config import paths
+
+    old = tmp_path / "legacy"
+    (old / "templates").mkdir(parents=True)
+    (old / "templates" / "custom.svg").write_text("<svg/>")
+    (old / "config.toml").write_text("[general]")
+    monkeypatch.setattr(paths, "_legacy_dir", lambda: old)
+    monkeypatch.setenv("CHATARCH_HOME", str(tmp_path / "isolated"))
+    assert paths.get_config_dir() == tmp_path / "isolated/config/termcap"
+    assert not paths.get_config_file().exists()
+    assert not (paths.get_templates_dir() / "custom.svg").exists()
+
+    monkeypatch.delenv("CHATARCH_HOME")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert paths.get_config_file().read_text() == "[general]"
+    assert (paths.get_templates_dir() / "custom.svg").read_text() == "<svg/>"
+    paths.get_config_file().write_text("[exec]")
+    assert paths.get_config_file().read_text() == "[exec]"
+    assert (old / "config.toml").read_text() == "[general]"

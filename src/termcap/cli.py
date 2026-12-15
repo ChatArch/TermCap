@@ -1,26 +1,17 @@
-"""Click-based CLI for termcap"""
+"""Click-based CLI for TermCap."""
 import click
+from chatstyle import add_tree_option
 
+from termcap import __version__
 from termcap.commands import register_commands
 
 
-@click.group(invoke_without_command=True)
-@click.option("--version", is_flag=True, help="Show version and exit")
+@click.group(name="termcap", invoke_without_command=True)
+@click.version_option(__version__, prog_name="termcap", message="%(prog)s %(version)s")
+@add_tree_option(renderer_options={"root_name": "termcap"})
 @click.pass_context
-def main(ctx, version):
-    """Terminal capture tool - Record terminal sessions as SVG animations"""
-    if version:
-        try:
-            from importlib.metadata import version as get_version
-
-            version_str = get_version("termcap")
-        except ImportError:
-            import pkg_resources
-
-            version_str = pkg_resources.require("termcap")[0].version
-        click.echo(f"termcap {version_str}")
-        return
-
+def main(ctx):
+    """Record terminal sessions and CLI tutorials as CAST, SVG or GIF."""
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
 

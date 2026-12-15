@@ -1,12 +1,18 @@
+from io import BytesIO
+from unittest.mock import Mock
+
 import pytest
+from PIL import Image
 
 from termcap.gif_converter import (
+    _capture_svg_element,
     build_keyframe_sampling_plan,
     build_sampling_plan,
     ensure_viewport_fits,
     extract_keyframe_percentages,
     infer_svg_size,
     parse_animation_duration_ms,
+    quantize_durations_ms,
 )
 
 
@@ -46,6 +52,26 @@ def test_infer_svg_size_uses_viewbox_when_root_height_is_missing():
     assert infer_svg_size(content) == (640, 325)
 
 
+def test_relative_dimensions_use_viewbox_and_absolute_axis():
+    assert infer_svg_size('<svg width="100%" height="100%" viewBox="0 0 640 222"/>') == (640, 222)
+    assert infer_svg_size('<svg width="320px" height="100%" viewBox="0 0 640 222"/>') == (320, 111)
+
+
+def test_hidpi_capture_preserves_bottom_right_and_rejects_partial_frames():
+    driver = Mock()
+    screenshot = Image.new("RGB", (128, 64), "blue")
+    screenshot.paste("red", (96, 32, 128, 64))
+    buffer = BytesIO()
+    screenshot.save(buffer, format="PNG")
+    driver.find_element.return_value.screenshot_as_png = buffer.getvalue()
+    frame = _capture_svg_element(driver, 64, 32).convert("RGB")
+    assert frame.size == (64, 32)
+    assert frame.getpixel((0, 0)) == (0, 0, 255)
+    assert frame.getpixel((63, 31)) == (255, 0, 0)
+    with pytest.raises(RuntimeError, match="aspect ratio"):
+        _capture_svg_element(driver, 64, 64)
+
+
 def test_extract_keyframe_percentages_handles_normal_css_spacing():
     content = """
     @keyframes roll {
@@ -63,9 +89,20 @@ def test_keyframe_sampling_plan_preserves_exact_timeline():
         percentages=[0.0, 25.0, 100.0],
         speed=1.0,
     )
-    assert sample_times == [0, 500]
+    assert sample_times == [250, 1250]
     assert durations == [500, 1500]
     assert sum(durations) == 2000
+
+
+def test_short_last_interval_is_sampled_before_the_loop_restarts():
+    times, durations = build_keyframe_sampling_plan(100, [0, 99.75, 100], 1)
+    assert 99.75 < times[-1] < 100
+    assert durations == [90, 10]
+
+
+def test_centisecond_rounding_reserves_time_for_multiple_short_frames():
+    assert quantize_durations_ms([20, 20, 1, 1]) == [10, 10, 10, 10]
+    assert quantize_durations_ms([2, 2]) == [10, 10]
 
 
 def test_uniform_sampling_plan_rejects_invalid_speed_and_fps():

@@ -1,117 +1,59 @@
-% TERMCAP(1)
-% rexwzh
-% 2025年2月
+# TermCap 命令手册
 
-## 概要
-**termcap record** [output_path] [-c COMMAND] [-g GEOMETRY] [-h]
+TermCap 在伪终端中运行程序，把终端输出和时间写入 asciicast v2 格式的 `.cast` 文件。保留这个文件，就可以多次回放、调整节奏或更换模板，无需重新执行命令。
 
-**termcap exec** [OPTIONS] -- COMMAND [ARGS...]
+## 用 demo 录制多步教程
 
-**termcap render** *input_file* [output_path] [-D DELAY] [-m MIN_DURATION] [-M MAX_DURATION] [-s] [-t TEMPLATE] [--help]
+下面的教程先显示 TermCap 版本，再展示如何查看回放选项。运行后可得到 `lesson.cast` 和 `lesson.svg`。
 
-**termcap** [output_path] [-c COMMAND] [-D DELAY] [-g GEOMETRY] [-m MIN_DURATION] [-M MAX_DURATION] [-s] [-t TEMPLATE] [--help]
-
-### 描述
-termcap 将终端会话录制为动画 SVG 格式。
-
-#### 命令
-termcap 的默认行为是渲染 shell 会话的 SVG 动画。如果没有提供输出文件名，将自动生成一个随机的临时文件名。
-
-##### termcap record
-以 asciicast v2 格式录制终端会话。录制文件是一个文本文件，包含时间信息以及终端会话期间屏幕上显示的内容。可以编辑它来更改录制的时间或终端屏幕上显示的信息。
-
-##### termcap exec
-执行 `--` 后面的原命令，同时保存 asciicast v2 录制文件。指定 `--media-output` 或 `--render` 时，会在命令退出后同步渲染 SVG/GIF，并把子命令 exit code 作为 `termcap exec` 的 exit code 返回。执行前可通过 `--env-script`、ChatEnv `TERMCAP_EXEC_ENV_SCRIPTS` 或 `$CHATARCH_HOME/config/termcap/exec-env.sh` 配置需要 source 的默认环境入口。
-
-##### termcap render
-从 asciicast v1 或 v2 格式的录制文件渲染动画 SVG。这允许以 SVG 格式渲染使用 asciinema 制作的任何录制。也可以渲染静止帧。
-
-## 选项
-
-#### -c, --command=COMMAND
-指定要录制的程序及其可选参数。COMMAND 必须是一个字符串，列出要执行的程序以及所有可供该程序使用的参数。例如 `--command='python -h'` 将使 termcap 录制 Python 解释器的用法。如果未设置此选项，termcap 将录制由 $SHELL 环境变量指定的程序或 `/bin/sh`。
-
-#### -D, --loop-delay=DELAY
-动画两次连续循环之间的延迟持续时间（以毫秒为单位）。
-
-##### -g, --screen-geometry=GEOMETRY
-用于渲染动画的终端屏幕的几何尺寸。几何尺寸必须以列数和行数的形式给出，中间用字符 "x" 分隔。例如 "82x19" 表示 82 列 19 行的屏幕。
-
-##### -h, --help
-打印用法并退出
-
-##### -m, --min-frame-duration=MIN_DURATION
-设置帧的最小持续时间（以毫秒为单位）。持续时间小于 MIN_DURATION 毫秒的帧将与连续帧合并。termcap 的默认行为是为终端屏幕的每次更新生成一帧，但是当录制频繁更新屏幕的命令时，这会导致动画文件大小激增。强制执行最小帧持续时间有助于减少动画的帧数，从而有助于控制动画的大小。MIN_DURATION 默认为 1 毫秒。
-
-##### -M, --max-frame-duration=MAX_DURATION
-将帧的最大持续时间设置为 MAX_DURATION 毫秒。持续时间超过 MAX_DURATION 毫秒的帧，其持续时间将被减少到 MAX_DURATION。
-
-##### -t, --template=TEMPLATE
-设置用于渲染 SVG 动画的 SVG 模板。TEMPLATE 可以是默认模板之一（base16_default_dark, dracula, gjm8_play, gjm8_single_loop, gjm8, powershell, progress_bar, putty, solarized_dark, solarized_light, terminal_app, ubuntu, window_frame_js, window_frame_powershell, window_frame, xterm）或有效模板的路径。
-
-##### -s, --still-frames
-输出 SVG 格式的静止帧而不是动画 SVG。如果指定了此选项，output_path 指的是帧的目标目录。
-
-## SVG 模板
-模板使得可以通过多种方式自定义 termcap 生成的 SVG 动画，包括但不限于：
-
-* 指定用于渲染终端会话的颜色主题和字体
-* 向动画添加自定义终端窗口框架，使其看起来像真正的终端
-* 添加 JavaScript 代码以暂停动画、跳转到特定帧等
-
-有关更多详细信息，请参阅[专用手册页](termcap-templates.md)。
-
-## 环境变量
-如果未指定 `--command` 选项，termcap 将生成 SHELL 环境变量指定的 shell，如果未设置该变量，则生成 `/bin/sh`。
-
-## 示例
-
-录制终端会话并生成名为 `animation.svg` 的 SVG 动画：
-```
-termcap animation.svg
+```bash
+termcap demo -o lesson.cast -g 88x18 --pause 1 --trim --media-output lesson.svg \
+  -c 'termcap --version' \
+  -c 'termcap replay --help'
+termcap replay lesson.cast --speed 1.5 --idle-time-limit 2
 ```
 
-录制终端会话并使用特定模板渲染：
-```
-termcap -t ~/templates/my_template.svg
+每个 `-c` 启动一个独立进程。TermCap 按 shell 引号规则拆分参数，直接运行命令。需要管道时可显式使用 `sh -c`，需要在多步间保留工作目录或变量时可用 `record` 录制交互会话。某步失败时，录制保留到该步，并返回这一步的退出码。
+
+`--pause` 设置回放中阅读命令和步骤结果的时间，单位为秒，默认 0.8，范围为 0 到 60。它不会让实际执行等待。回放的 `--idle-time-limit` 同样以秒计。
+
+**分享前检查内容。** `demo` 会显示每条命令和参数。请使用示例数据，避免把口令、令牌或私有路径写入命令或输出。终端回显的输入也会被录制。
+
+## 用 exec 包装一条命令
+
+```bash
+termcap exec -o check.cast -- python3 --version
+termcap exec -o hello.cast --show-command --trim --render svg -- python3 -c 'print("hello")'
 ```
 
-录制特定程序，例如带有 pretty printing 选项的 IPython：
-```
-termcap -c 'ipython --pprint'
+把 TermCap 选项放在 `--` 前面，后面照常写程序名和参数。`exec` 默认只录制终端输出，不另存命令行参数。加 `--show-command` 会在回放中显示命令。程序自行打印的参数仍会出现在录制里。
+
+`exec` 返回子进程退出码。若命令成功但媒体导出失败，退出码为 1，原始 CAST 仍可用。`--render svg` 或 `--render gif` 在 CAST 旁生成同名文件。也可用 `--media-output` 指定另一个输出路径。
+
+`exec` 和 `demo` 支持重复传入 `--env-script FILE`，在每条命令前加载可信的 Bash 脚本。使用 `--no-env-script` 可跳过这些脚本和自动配置的脚本。子进程仍会继承当前环境。
+
+## 用 record 录制交互会话
+
+```bash
+termcap record -g 80x24 session.cast
 ```
 
-录制具有特定屏幕几何尺寸的终端会话：
-```
-termcap -g 80x24 animation.svg
+在新 shell 中执行操作，输入 `exit` 或按 Ctrl+D 结束。只想录制单个程序时可用 `termcap record -c 'python3 --version' version.cast`。
+
+`-g` 指定录制时的列数和行数。若长行在录制时已经折行，请增加列数再录制。若输出滚动过快，可以增加行数。
+
+## 重新导出动画或静帧
+
+```bash
+termcap render lesson.cast tutorial.svg --trim -t window_frame -m 17 -M 2000 -D 1200
+termcap render lesson.cast tutorial.gif --trim --speed 1.5
+termcap svg2gif tutorial.svg from-svg.gif --loop 0
+termcap render lesson.cast frames --still-frames
 ```
 
-以 asciicast v2 格式录制终端会话：
-```
-termcap record recording.cast
-```
+- `--trim` 统计所有帧的可见范围，统一裁掉右侧和底部空白，保留光标、宽字符和有背景色的单元格。原始 CAST 和换行保持不变。此选项仅用于从 CAST 导出 SVG 动画或 GIF。与 `exec` 或 `demo` 一起使用时，须指定 `--render` 或 `--media-output`。
+- `-m` 合并间隔过短的更新，`-M` 限制长时间停顿，`-D` 控制末帧停留时间。三者都以毫秒计。设为 `-D 0` 时仍保留一个最短帧。
+- GIF 导出需要 Chrome。首次使用时，Selenium 可能需要联网获取匹配的 ChromeDriver。离线时请预先将匹配的 `chromedriver` 加入 `PATH`。`--loop 0` 表示无限循环，`--fps` 用于缺少离散关键帧的 SVG。
+- `--still-frames` 将逐帧 SVG 写到指定目录。用 `termcap template list` 查看可用模板，`termcap config show` 查看当前设置。
 
-像命令包装器一样执行并录制，同时输出 SVG：
-```
-termcap exec -g 96x16 --media-output hello.svg -- python3 -c 'print("hello")'
-```
-
-从 asciicast 格式的录制文件渲染 SVG 动画：
-```
-termcap render recording.cast animation.svg
-```
-
-强制执行最小和最大帧持续时间：
-```
-termcap -m 17 -M 2000
-```
-
-指定动画循环之间 2 秒的延迟：
-```
-termcap -D 2000
-```
-
-使用特定模板渲染静止帧而不是动画 SVG：
-```
-termcap -s -t gjm8_play
-```
+用 `termcap --tree` 查看命令树，用 `termcap demo --help` 等命令查看选项。另见[模板手册](termcap-templates.md)。

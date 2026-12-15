@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "termcap"
 dynamic = ["version"]
-description = "Terminal capture tool - Record terminal sessions as SVG animations"
+description = "Record terminal sessions and CLI tutorials as CAST, SVG or GIF"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT License" }
@@ -27,17 +27,17 @@ classifiers = [
     "Topic :: Terminals",
 ]
 dependencies = [
-    "chatenv>=0.2.0,<0.3.0",
+    "chatenv>=0.2.10,<0.3.0",
+    "chatstyle>=0.2.0,<0.3.0",
     "lxml",
     "pyte",
-    "wcwidth",
+    "wcwidth>=0.7.0",
     "click",
     "platformdirs",
     "toml",
     "rich",
-    "pillow",
-    "selenium>=4.10",
-    "webdriver-manager>=4.0",
+    "pillow>=9.1",
+    "selenium>=4.11",
 ]
 
 [project.optional-dependencies]

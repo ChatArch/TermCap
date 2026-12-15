@@ -3,6 +3,7 @@ from pathlib import Path
 import click
 from rich.console import Console
 
+from termcap.commands.common import ensure_distinct_paths
 from termcap.gif_converter import convert_svg_to_gif
 
 
@@ -40,7 +41,8 @@ def register_svg2gif_command(main):
     )
     def svg2gif(input_file, output_path, speed, fps, loop):
         """Convert an animated SVG file to GIF."""
-        output_path = output_path or input_file.with_suffix(".gif")
+        output_path = output_path.expanduser() if output_path else input_file.with_suffix(".gif")
+        ensure_distinct_paths(input_file, output_path)
         console = Console()
         try:
             frames, duration_ms = convert_svg_to_gif(

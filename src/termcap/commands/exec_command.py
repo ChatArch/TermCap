@@ -1,19 +1,18 @@
 """Command wrapper that records a process while it runs."""
-import io
 import os
+import shlex
 import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
 
 import click
-from rich.console import Console
-from rich.panel import Panel
 
-from termcap.commands.common import get_default_settings
+from termcap.commands.common import ensure_distinct_paths, get_default_settings, trim_option
 from termcap.config import get_config_manager
+from termcap.config.paths import chatarch_home
 from termcap.gif_converter import convert_cast_to_gif
-from termcap.parser.asciicast import read_records
+from termcap.parser.asciicast import AsciiCastV2Event, read_records
 from termcap.recorder.core import record_session
 from termcap.recorder.terminal import TerminalMode, get_terminal_size
 from termcap.renderer import render_animation
@@ -22,35 +21,79 @@ from termcap.renderer import render_animation
 @contextmanager
 def _stream_fileno(stream, fallback_mode):
     try:
-        yield stream.fileno()
-        return
-    except (AttributeError, OSError, io.UnsupportedOperation):
-        pass
+        fd = stream.fileno()
+    except (AttributeError, OSError):
+        with open(os.devnull, fallback_mode) as fallback:
+            yield fallback.fileno()
+    else:
+        yield fd
 
-    with open(os.devnull, fallback_mode) as fallback:
-        yield fallback.fileno()
 
-
-def _parse_geometry(geometry):
-    if not geometry:
-        try:
-            return get_terminal_size(sys.stdout.fileno())
-        except (AttributeError, OSError, io.UnsupportedOperation):
-            return 80, 24
+def _parse_geometry(geometry, output_fd):
+    if geometry is None:
+        return get_terminal_size(output_fd)
     try:
         columns, lines = map(int, geometry.split("x"))
     except ValueError as exc:
         raise click.UsageError(f"Invalid geometry '{geometry}'. Use format like '80x24'") from exc
-    if columns <= 0 or lines <= 0:
-        raise click.UsageError("Geometry must use positive WIDTHxHEIGHT values")
+    if not (1 <= columns <= 65535 and 1 <= lines <= 65535):
+        raise click.UsageError("Geometry must use WIDTHxHEIGHT values in 1..65535")
     return columns, lines
+
+
+def split_command(command):
+    try:
+        args = shlex.split(command)
+    except ValueError as exc:
+        raise click.UsageError(str(exc)) from exc
+    if not args or not args[0]:
+        raise click.UsageError("Missing command")
+    return args
+
+
+def _session_events(commands, env_scripts, show_command, pause, columns, lines, input_fd, output_fd):
+    """Concatenate PTYs into one CAST. Reading pauses only affect playback."""
+    offset = 0.0
+    new_line = True
+    for index, args in enumerate(commands):
+        command = _wrap_command_with_env_scripts(args, env_scripts)
+        records = record_session(command, columns, lines, input_fd, output_fd)
+        header = next(records)
+        if index == 0:
+            yield header
+        if show_command:
+            label = shlex.join(args)
+            # Display control characters literally, never as terminal commands.
+            label = "".join(c if c.isprintable() else ascii(c)[1:-1] for c in label)
+            prompt = ("" if new_line else "\r\n") + f"\x1b[36m$ {label}\x1b[0m\r\n"
+            yield AsciiCastV2Event(offset, "o", prompt)
+            offset += pause
+            new_line = True
+
+        started = time.monotonic()
+        last = 0.0
+        while True:
+            try:
+                event = next(records)
+            except StopIteration as stop:
+                code = stop.value or 0
+                break
+            last = event.time
+            new_line = event.event_data.endswith("\n")
+            yield event._replace(time=offset + last)
+        if code:
+            return code
+        offset += max(last, time.monotonic() - started) + pause
+    return 0
 
 
 def _write_recording(records, output_path):
     count = 0
     exit_code = 0
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8") as cast_file:
+    # A recording can contain private terminal output.
+    with open(output_path, "w", encoding="utf-8", buffering=1,
+              opener=lambda path, flags: os.open(path, flags, 0o600)) as cast_file:
         while True:
             try:
                 record_item = next(records)
@@ -74,13 +117,8 @@ def _infer_render_format(render_format, media_output):
     raise click.UsageError("--media-output needs .svg or .gif, or pass --render explicitly")
 
 
-def _chatarch_exec_env_dir():
-    chatarch_home = Path(os.environ.get("CHATARCH_HOME") or "~/.chatarch").expanduser()
-    return chatarch_home / "config" / "termcap"
-
-
 def _chatarch_exec_env_scripts():
-    env_dir = _chatarch_exec_env_dir()
+    env_dir = chatarch_home() / "config" / "termcap"
     scripts = []
     entry_script = env_dir / "exec-env.sh"
     if entry_script.is_file():
@@ -194,7 +232,7 @@ def _wrap_command_with_env_scripts(command, env_scripts):
     ]
 
 
-def _render_media(cast_output, render_format, media_output, template):
+def _render_media(cast_output, render_format, output_path, template, trim, pause):
     if render_format is None:
         return None
 
@@ -204,7 +242,11 @@ def _render_media(cast_output, render_format, media_output, template):
     max_duration = defaults["max_duration"]
     loop_delay = defaults["loop_delay"]
 
-    output_path = media_output or cast_output.with_suffix(f".{render_format}")
+    if max_duration and pause:
+        max_duration = max(max_duration, round(pause * 1000))
+
+    # Check again now both names can resolve to the same file on macOS.
+    ensure_distinct_paths(cast_output, output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     if render_format == "svg":
@@ -221,6 +263,7 @@ def _render_media(cast_output, render_format, media_output, template):
             min_duration,
             max_duration,
             loop_delay,
+            trim,
         )
         return output_path
 
@@ -231,97 +274,105 @@ def _render_media(cast_output, render_format, media_output, template):
         min_duration=min_duration,
         max_duration=max_duration,
         loop_delay=loop_delay,
+        trim=trim,
     )
     return output_path
 
 
-def register_exec_command(main):
-    @main.command(
-        "exec",
-        context_settings={"ignore_unknown_options": True, "allow_extra_args": True},
-    )
-    @click.argument("command_args", nargs=-1, type=click.UNPROCESSED, required=True)
-    @click.option("-o", "--output", "cast_output", type=click.Path(path_type=Path), help="CAST output path")
-    @click.option("-g", "--geometry", help="Terminal geometry (WIDTHxHEIGHT)")
-    @click.option(
-        "--render",
-        "render_format",
-        type=click.Choice(["svg", "gif"]),
-        help="Render the recording after the command exits",
-    )
-    @click.option(
-        "--media-output",
-        type=click.Path(path_type=Path),
-        help="Rendered SVG/GIF output path; suffix can infer --render",
-    )
-    @click.option(
-        "--env-script",
-        "env_scripts",
-        multiple=True,
-        type=click.Path(dir_okay=False, path_type=Path),
-        help="Shell script to source before running the command; repeatable",
-    )
-    @click.option(
-        "--no-env-script",
-        is_flag=True,
-        help="Disable ChatEnv, environment, config, and ChatArch default env scripts",
-    )
-    @click.option("-t", "--template", help="SVG template to use when rendering")
-    @click.pass_context
-    def exec_command(
-        ctx,
-        command_args,
-        cast_output,
-        geometry,
-        render_format,
-        media_output,
-        env_scripts,
-        no_env_script,
-        template,
-    ):
-        """Execute a command while saving a terminal recording."""
-        command = list(command_args)
-        if command and command[0] == "--":
-            command = command[1:]
-        if not command:
-            raise click.UsageError("Missing command. Use: termcap exec -- <command>")
+def run_recording(
+    ctx, commands, *, cast_output, geometry, show_command=False, pause=0.8,
+    render_format=None, media_output=None, template=None, trim=False, env_scripts=(), no_env_script=False,
+):
+    """Run validated commands, keep the raw recording even if rendering fails."""
+    if cast_output is None:
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        cast_output = Path(f"termcap_{stamp}_{time.time_ns() % 1_000_000_000:09d}.cast")
 
-        if cast_output is None:
-            timestamp = time.strftime("%Y%m%d_%H%M%S")
-            cast_output = Path(f"termcap_{timestamp}.cast")
+    cast_output = cast_output.expanduser()
+    render_format = _infer_render_format(render_format, media_output)
+    if trim and not render_format:
+        raise click.UsageError("--trim requires --render or --media-output")
+    if render_format:
+        media_output = media_output.expanduser() if media_output else cast_output.with_suffix(f".{render_format}")
+        ensure_distinct_paths(cast_output, media_output)
+    scripts = _resolve_env_scripts(env_scripts, no_env_script)
+    for script in scripts:
+        click.echo(f"source {script}", err=True)
 
-        render_format = _infer_render_format(render_format, media_output)
-        env_scripts = _resolve_env_scripts(env_scripts, no_env_script)
-        command = _wrap_command_with_env_scripts(command, env_scripts)
-        columns, lines = _parse_geometry(geometry)
-        console = Console()
-        console.print(
-            Panel(
-                "Running command and recording the PTY session.",
-                title="TermCap Exec",
-                border_style="green",
-            )
-        )
-        for script in env_scripts:
-            console.print(f"[cyan]•[/cyan] source {script}")
-
-        start_time = time.time()
+    start_time = time.monotonic()
+    try:
         with _stream_fileno(sys.stdin, "rb") as input_fd, _stream_fileno(sys.stdout, "wb") as output_fd:
+            columns, lines = _parse_geometry(geometry, output_fd)
             with TerminalMode(input_fd):
-                records = record_session(command, columns, lines, input_fd, output_fd)
+                records = _session_events(
+                    commands, scripts, show_command, pause, columns, lines, input_fd, output_fd
+                )
                 count, exit_code = _write_recording(records, cast_output)
+    except OSError as exc:
+        raise click.ClickException(str(exc)) from exc
 
-        duration = time.time() - start_time
-        console.print(f"[bold green]✓ Recording saved[/bold green]: {cast_output}")
-        console.print(f"Duration: {duration:.1f}s, events: {count}, exit code: {exit_code}")
+    duration = time.monotonic() - start_time
+    click.echo(f"Recording saved: {cast_output}", err=True)
+    click.echo(f"Duration: {duration:.1f}s, events: {count}, exit code: {exit_code}", err=True)
+    try:
+        media_path = _render_media(
+            cast_output, render_format, media_output, template, trim, pause if show_command else 0
+        )
+    except Exception as exc:
+        click.echo(f"Error rendering media: {exc}", err=True)
+        ctx.exit(exit_code or 1)
+    if media_path:
+        click.echo(f"Media saved: {media_path}", err=True)
+    ctx.exit(exit_code)
 
-        try:
-            media_path = _render_media(cast_output, render_format, media_output, template)
-        except click.ClickException:
-            raise
-        except Exception as exc:
-            raise click.ClickException(str(exc)) from exc
-        if media_path:
-            console.print(f"[bold green]✓ Media saved[/bold green]: {media_path}")
 
-        ctx.exit(exit_code)
+def _capture_options(func):
+    options = [
+        click.option("-o", "--output", "cast_output", type=click.Path(dir_okay=False, path_type=Path),
+                     help="CAST output path"),
+        click.option("-g", "--geometry", help="Terminal geometry (WIDTHxHEIGHT)"),
+        click.option("--render", "render_format", type=click.Choice(["svg", "gif"]),
+                     help="Render the recording after the command exits"),
+        click.option("--media-output", type=click.Path(dir_okay=False, path_type=Path),
+                     help="Rendered SVG/GIF output path; suffix can infer --render"),
+        click.option("--env-script", "env_scripts", multiple=True,
+                     type=click.Path(dir_okay=False, path_type=Path),
+                     help="Shell script to source before each command; repeatable"),
+        click.option("--no-env-script", is_flag=True, help="Disable all environment scripts"),
+        trim_option,
+        click.option("-t", "--template", help="SVG template to use when rendering"),
+    ]
+    for option in reversed(options):
+        func = option(func)
+    return func
+
+
+def register_exec_command(main):
+    @main.command("exec", context_settings={"allow_interspersed_args": False})
+    @click.argument("command_args", nargs=-1, type=click.UNPROCESSED, required=True)
+    @_capture_options
+    @click.option("--show-command", is_flag=True, help="Include the command and its arguments in the recording")
+    @click.pass_context
+    def exec_command(ctx, command_args, **options):
+        """Run a command and save its terminal output. Use -- before the command."""
+        if not command_args[0]:
+            raise click.UsageError("Missing command. Use: termcap exec -- <command>")
+        run_recording(ctx, [list(command_args)], **options)
+
+    @main.command("demo")
+    @click.option("-c", "--command", "steps", multiple=True, required=True,
+                  help="One command with shell-style quoting per step. Repeat for more steps.")
+    @_capture_options
+    @click.option("--pause", type=click.FloatRange(0, 60), default=0.8, show_default=True,
+                  help="Seconds to read commands and results during playback")
+    @click.pass_context
+    def demo(ctx, steps, pause, **options):
+        """Record commands and their output as one tutorial. Stop on the first failure.
+
+        Each step starts a separate process. No shell expansion is performed.
+        Commands and arguments are visible in the recording. Avoid secrets.
+        """
+        if not 0 <= pause <= 60:
+            raise click.UsageError("--pause must be between 0 and 60 seconds")
+        commands = [split_command(step) for step in steps]
+        run_recording(ctx, commands, show_command=True, pause=pause, **options)

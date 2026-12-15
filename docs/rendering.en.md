@@ -41,7 +41,7 @@ The recorder:
 termcap exec --media-output demo.svg -- python demo.py
 ```
 
-It runs the original command, writes `.cast`, optionally renders SVG/GIF, and returns the original exit code. Multi-step flows and intervals belong in the outer script, for example `bash scripts/workflow.sh`; TermCap records the PTY faithfully without claiming extra process isolation.
+It runs the original command, writes `.cast`, optionally renders SVG/GIF, and returns the original exit code. Use `demo` for independent steps and playback pauses, or `exec -- bash scripts/workflow.sh` to share shell state.
 
 The default environment before execution can be managed by ChatEnv: `TERMCAP_EXEC_ENV_SCRIPTS` is the list of scripts to source (`:`-separated on POSIX). When nothing is configured explicitly, TermCap also tries the ChatArch convention entry `$CHATARCH_HOME/config/termcap/exec-env.sh` and `exec-env.d/*.sh`.
 
@@ -85,7 +85,7 @@ For TermCap/termtosvg-style SVGs, the converter:
 
 1. reads `--animation-duration`;
 2. extracts discrete `translateY(...)` keyframe percentages;
-3. freezes animation just after each keyframe boundary;
+3. freezes the animation at the midpoint of each discrete keyframe interval;
 4. waits for `document.fonts.ready` and two animation frames;
 5. grows the Chrome outer window until `innerWidth/innerHeight` contain `#terminal`;
 6. verifies captured pixel dimensions against the expected SVG size;
@@ -107,7 +107,7 @@ This belongs to the recorded terminal geometry rather than browser padding. Use 
 termcap record short.cast -g 80x12 -c "python demo.py"
 ```
 
-TermCap does not trim rows based on the final frame because earlier frames or full-screen programs such as `vim` and `htop` may use the complete terminal viewport.
+For short tutorials, run `termcap render demo.cast demo.gif --trim`. This keeps the union of all displayed cells including early output, cursor and colored backgrounds. It preserves original wrapping and scroll positions. Omit the flag to keep the full viewport. Trimming requires a CAST and an animated SVG or GIF target.
 
 ### Black frames or shifted fonts
 
@@ -123,3 +123,7 @@ Cover at least:
 - carriage-return line updates;
 - CAST→SVG, CAST→GIF, and SVG→GIF;
 - GIF dimensions equal to the SVG viewBox and total frame duration close to the SVG timeline.
+
+## Dimensions and timing
+
+Relative SVG sizes use the viewBox. HiDPI screenshots are scaled to the target dimensions. Setting `-D 0` still shows the final frame. GIF has a 10 ms time unit. Set `-M 0` on re-export to keep pauses longer than the default three-second idle limit.

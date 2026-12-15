@@ -22,18 +22,21 @@ def _parse_config_value(value):
 def register_config_commands(main):
     @main.group()
     def config():
-        pass
+        """Manage recording and rendering defaults."""
 
     @config.command("show")
     def config_show():
+        """Print the active configuration."""
         show_config()
 
     @config.command("templates")
     def config_templates():
+        """List available templates."""
         list_templates()
 
     @config.command("reset")
     def config_reset():
+        """Restore defaults after confirmation."""
         if click.confirm("Are you sure you want to reset configuration to defaults?"):
             reset_config()
 
@@ -42,6 +45,7 @@ def register_config_commands(main):
     @click.argument("key")
     @click.argument("value")
     def config_set(section, key, value):
+        """Save one configuration value."""
         manager = get_config_manager()
         value = _parse_config_value(value)
         manager.set_setting(section, key, value)
@@ -51,6 +55,7 @@ def register_config_commands(main):
     @click.argument("section")
     @click.argument("key")
     def config_get(section, key):
+        """Read one configuration value."""
         manager = get_config_manager()
         value = manager.get_setting(section, key)
         if value is not None:

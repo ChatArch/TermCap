@@ -5,6 +5,7 @@
 | Capability | Status | Contract |
 |---|---|---|
 | PTY capture | Implemented | Writes asciicast v2 from interactive shells and `-c` commands |
+| CLI tutorials | Implemented | `demo` records commands and output. `--trim` uses the bounds of all frames. |
 | Exec wrapper | Implemented | `termcap exec -- <command>` runs the original command, saves CAST/media output, and propagates the exit code |
 | ChatEnv integration | Implemented | Registers a `termcap` schema and supports `TERMCAP_EXEC_ENV_SCRIPTS` for the default source list |
 | CAST replay | Implemented | Supports playback speed and idle-time caps |

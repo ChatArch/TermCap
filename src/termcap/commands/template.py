@@ -10,12 +10,13 @@ from termcap.config import get_config_manager
 def register_template_commands(main):
     @main.group()
     def template():
-        pass
+        """Manage SVG templates."""
 
     @template.command("install")
     @click.argument("name")
     @click.argument("template_file", type=click.Path(exists=True))
     def template_install(name, template_file):
+        """Install a custom SVG template."""
         manager = get_config_manager()
         try:
             manager.install_custom_template(name, Path(template_file))
@@ -27,6 +28,7 @@ def register_template_commands(main):
     @template.command("remove")
     @click.argument("name")
     def template_remove(name):
+        """Remove a custom template after confirmation."""
         manager = get_config_manager()
         try:
             if click.confirm(f'Are you sure you want to remove template "{name}"?'):
@@ -38,4 +40,5 @@ def register_template_commands(main):
 
     @template.command("list")
     def template_list():
+        """List built-in and installed templates."""
         list_templates()

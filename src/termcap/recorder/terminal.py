@@ -1,51 +1,43 @@
-"""Terminal state management"""
-import os
-import tty
-import termios
-import struct
+"""Terminal state management."""
 import fcntl
-import signal
+import os
+import struct
+import termios
+import tty
 from typing import Tuple
 
+
 class TerminalMode:
-    """Context manager to save and restore terminal attributes"""
+    """Restore the caller's input mode without undoing user window resizes."""
+
     def __init__(self, fd: int):
         self.fd = fd
         self.original_attrs = None
-        self.original_winsize = None
 
     def __enter__(self):
         try:
             self.original_attrs = termios.tcgetattr(self.fd)
-            self.original_winsize = get_terminal_size(self.fd)
-            tty.setraw(self.fd)
         except termios.error:
-            # Not a TTY
-            pass
+            return self  # Non-terminal input, e.g. a pipe.
+        tty.setraw(self.fd, termios.TCSANOW)
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         if self.original_attrs:
             termios.tcsetattr(self.fd, termios.TCSADRAIN, self.original_attrs)
-        
-        # Restore window size if it changed (though usually we don't change it back,
-        # but capturing it might be useful if we want to enforce a size during recording)
-        if self.original_winsize:
-            set_terminal_size(self.fd, self.original_winsize)
+
 
 def get_terminal_size(fd: int) -> Tuple[int, int]:
-    """Get (cols, rows) of the terminal"""
+    """Return usable (columns, rows) even for pipes or uninitialized PTYs."""
     try:
-        size = struct.unpack('hh', fcntl.ioctl(fd, termios.TIOCGWINSZ, '1234'))
-        return size[1], size[0]
-    except (struct.error, OSError):
+        columns, rows = os.get_terminal_size(fd)
+    except OSError:
         return 80, 24
+    return columns or 80, rows or 24
+
 
 def set_terminal_size(fd: int, size: Tuple[int, int]):
-    """Set (cols, rows) of the terminal"""
+    """Set the full struct winsize on the child terminal."""
     cols, rows = size
-    try:
-        winsize = struct.pack('hh', rows, cols)
-        fcntl.ioctl(fd, termios.TIOCSWINSZ, winsize)
-    except OSError:
-        pass
+    winsize = struct.pack("HHHH", rows, cols, 0, 0)
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, winsize)
