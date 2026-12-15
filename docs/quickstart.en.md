@@ -33,19 +33,22 @@ termcap --tree-brief
 ## Record a CLI tutorial
 
 ```bash
-termcap demo -g 72x14 -t window_frame --trim -o tour.cast --render gif \
+termcap demo -g 72x14 -t window_frame -o tour.cast --render svg \
   -c 'termcap --version' \
   -c 'termcap config get general default_template' \
   -c 'termcap config get general default_geometry'
+termcap svg2gif tour.svg tour.gif
 ```
+
+Keep the full terminal by omitting `--trim`. Here the 72×14 terminal occupies 576×238 pixels. The window frame brings both `tour.svg` and `tour.gif` to 623×319 pixels.
 
 Each step runs once. The recording shows the command, a short pause and the real output. Replace each `-c` with a command of your own. Replay `tour.cast` with `termcap replay tour.cast` or share `tour.gif`.
 
-![Three real CLI commands in one GIF](assets/examples/tour.gif)
+[![Three real CLI commands in one GIF](assets/examples/tour.gif)](assets/examples/tour.svg)
 
 - Each `-c` starts a separate process. Quotes group arguments. Pipes, redirection, shell variables and `cd` require a shell. Use `termcap record session.cast` for a shared interactive shell.
 - `--pause 1.2` inserts 1.2 seconds before each result and between steps on the playback timeline. The default is 0.8 seconds. This adds no sleep to the command. The first failure stops the tutorial, preserves the CAST and returns the child's status.
-- `--trim` removes unused space on the right and bottom across all frames. The original CAST keeps its full geometry. Re-export without running the commands again with `termcap render tour.cast tour.svg --trim -t window_frame`.
+- `--trim` removes unused space on the right and bottom across all frames. The original CAST keeps its full geometry. Re-export without running the commands again with `termcap render tour.cast compact.svg --trim -t window_frame`.
 - The PTY combines child stdout and stderr. TermCap writes its own status to stderr. `--no-env-script` disables startup scripts for both `demo` and `exec`.
 
 Only record trusted commands. `demo` and `exec --show-command` include arguments in plain text. Terminal echo and output, including paths and secrets, may appear in all recordings. Only render SVGs and templates you trust because they can run browser scripts.

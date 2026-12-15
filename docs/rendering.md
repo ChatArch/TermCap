@@ -83,13 +83,11 @@ termcap svg2gif demo.svg demo.gif
 
 对 TermCap/termtosvg 风格 SVG，转换器会：
 
-1. 读取 `--animation-duration`；
-2. 提取 `translateY(...)` 离散关键帧百分比；
-3. 在每个离散关键帧区间的中点冻结动画；
-4. 等待 `document.fonts.ready` 和两个 animation frame；
-5. 动态增大 Chrome outer window，直到 `innerWidth/innerHeight` 能容纳 `#terminal`；
-6. 截图后校验像素尺寸与 SVG 期望尺寸一致；
-7. 按 GIF 的 10ms 精度量化每帧时长，并补偿累计误差。
+1. 按 SVG 外窗尺寸直接打开原图，将设备像素比固定为 1。
+2. 核对视口、SVG 边界与原点，等待字体就绪。
+3. 在离散关键帧区间中点暂停动画，等待两次浏览器绘制。
+4. 从左上角截取整个视口，保留标题栏、最后一行和窗口边框。
+5. 检查截图尺寸和实色终端区域的不透明度，按 10 毫秒为单位写入 GIF。
 
 普通 SVG 没有可识别的离散关键帧时，才回退到 `--fps` 均匀采样。
 
@@ -97,7 +95,7 @@ termcap svg2gif demo.svg demo.gif
 
 ### 底部或右侧被裁掉
 
-Selenium 的 `set_window_size()` 设置 outer window，并不等于网页 viewport。TermCap 会读取 `window.innerWidth/innerHeight` 并动态补足差值；如果仍然小于目标 SVG，转换会失败而不是静默写出残缺 GIF。
+已有正确的 SVG 时，直接执行 `termcap svg2gif demo.svg demo.gif`。例如 96 列 × 20 行使用 `window_frame` 模板时，终端内容占 768×340 像素，完整窗口和 GIF 都是 815×421 像素。如果截图尺寸不符、实色终端出现异常透明区域或内容底部整条纯白，TermCap 会在同一帧重新读取可见区域。重试后尺寸或不透明度仍不符会终止导出。白色主题可以正常保留。
 
 ### 终端内部空白较多
 
@@ -126,4 +124,4 @@ termcap record short.cast -g 80x12 -c "python demo.py"
 
 ## 尺寸与时长
 
-百分比宽高的 SVG 按 viewBox 推算尺寸。高像素密度的截图按比例缩小。设置 `-D 0` 也会保留末帧，GIF 时间单位为 10 毫秒。再次导出时，`-M 0` 可以保留超过默认 3 秒上限的停顿。
+百分比宽高的 SVG 按 viewBox 推算尺寸。高像素密度屏幕也按 1 倍尺寸渲染。设置 `-D 0` 也会保留末帧，GIF 时间单位为 10 毫秒。再次导出时，`-M 0` 可以保留超过默认 3 秒上限的停顿。

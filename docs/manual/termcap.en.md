@@ -7,7 +7,7 @@ TermCap runs a program in a pseudo-terminal and saves its output and timing in a
 Show the installed version of TermCap, then look up the replay options. This creates `lesson.cast` and `lesson.svg`.
 
 ```bash
-termcap demo -o lesson.cast -g 88x18 --pause 1 --trim --media-output lesson.svg \
+termcap demo -o lesson.cast -g 88x18 --pause 1 --media-output lesson.svg \
   -c 'termcap --version' \
   -c 'termcap replay --help'
 termcap replay lesson.cast --speed 1.5 --idle-time-limit 2
@@ -23,7 +23,7 @@ Each `-c` starts a separate process. TermCap splits arguments using shell quotin
 
 ```bash
 termcap exec -o check.cast -- python3 --version
-termcap exec -o hello.cast --show-command --trim --render svg -- python3 -c 'print("hello")'
+termcap exec -o hello.cast --show-command --render svg -- python3 -c 'print("hello")'
 ```
 
 Put TermCap options before `--` and the original command and arguments after it. By default, `exec` records terminal output without saving the command line separately. Add `--show-command` to display it during playback. Arguments printed by the program still appear in the recording.
@@ -45,8 +45,8 @@ Run commands in the new shell. Type `exit` or press Ctrl+D to finish. To record 
 ## Export animations and still frames
 
 ```bash
-termcap render lesson.cast tutorial.svg --trim -t window_frame -m 17 -M 2000 -D 1200
-termcap render lesson.cast tutorial.gif --trim --speed 1.5
+termcap render lesson.cast tutorial.svg -t window_frame -m 17 -M 2000 -D 1200
+termcap render lesson.cast tutorial.gif -t window_frame --speed 1.5
 termcap svg2gif tutorial.svg from-svg.gif --loop 0
 termcap render lesson.cast frames --still-frames
 ```

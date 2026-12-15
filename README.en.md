@@ -47,11 +47,14 @@ termcap --tree-brief
 ## Record a CLI tutorial
 
 ```bash
-termcap demo -g 72x14 -t window_frame --trim -o tour.cast --render gif \
+termcap demo -g 72x14 -t window_frame -o tour.cast --render svg \
   -c 'termcap --version' \
   -c 'termcap config get general default_template' \
   -c 'termcap config get general default_geometry'
+termcap svg2gif tour.svg tour.gif
 ```
+
+Keep the full terminal by omitting `--trim`. Here the 72×14 terminal occupies 576×238 pixels. The window frame brings both `tour.svg` and `tour.gif` to 623×319 pixels.
 
 Each step runs once. The recording shows the command, a short pause and the real output. Replace each `-c` with a command of your own. Replay `tour.cast` with `termcap replay tour.cast` or share `tour.gif`.
 
