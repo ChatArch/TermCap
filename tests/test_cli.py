@@ -215,3 +215,134 @@ def test_exec_can_render_svg_after_recording(monkeypatch, tmp_path):
     assert cast_path.exists()
     assert svg_path.exists()
     assert "Media saved" in result.output
+
+
+def test_real_trees_include_tutorial_and_wrapper():
+    full = CliRunner().invoke(main, ["--tree"])
+    brief = CliRunner().invoke(main, ["--tree-brief"])
+    assert full.exit_code == brief.exit_code == 0
+    for result in (full, brief):
+        assert result.output.startswith("termcap\n")
+        for command in ("demo", "exec", "record", "render", "replay", "svg2gif"):
+            assert f"── {command} " in result.output
+    for option in ("--show-command", "--trim", "--pause"):
+        assert option in full.output
+        assert option not in brief.output
+
+
+def test_demo_writes_one_timeline_quoting_arguments_and_stops_at_failure(tmp_path, monkeypatch):
+    from termcap.parser.asciicast import read_records
+
+    def fake_session(args, *rest):
+        calls.append(args)
+        yield AsciiCastV2Header(version=2, width=60, height=10)
+        yield AsciiCastV2Event(0.1, "o", "no newline")
+        return 7 if args[0] == "stop" else 0
+
+    calls = []
+    monkeypatch.setattr("termcap.commands.exec_command.record_session", fake_session)
+    target = tmp_path / "subdir" / "demo.cast"
+    result = CliRunner().invoke(main, [
+        "demo", "--no-env-script", "-o", str(target), "--pause", "0.5",
+        "-c", "first 'two words' '$VAR'", "-c", "stop --help", "-c", "skipped",
+    ])
+    assert result.exit_code == 7
+    assert calls == [["first", "two words", "$VAR"], ["stop", "--help"]]
+    header, first, output, second, final = read_records(str(target))
+    assert header.width == 60
+    assert first.time == 0 and "$ first 'two words' '$VAR'" in first.event_data
+    assert output.time == 0.6
+    assert second.time >= output.time + 0.5
+    assert second.event_data.startswith("\r\n") and "$ stop --help" in second.event_data
+    assert final.time >= second.time + 0.5 and final.event_data == "no newline"
+    assert target.stat().st_mode & 0o077 == 0
+
+
+def test_demo_preflights_all_commands_before_starting(tmp_path):
+    target = tmp_path / "demo.cast"
+    for tail in (["-c", " "], ["-c", "unclosed '"], ["--pause", "nan"], ["--trim"]):
+        result = CliRunner().invoke(main, ["demo", "-o", str(target), "-c", "true", *tail])
+        assert result.exit_code == 2
+        assert not target.exists()
+
+
+def test_exec_forwards_child_flags_and_only_displays_arguments_on_request(tmp_path, monkeypatch):
+    from termcap.parser.asciicast import read_records
+
+    args = ["example", "--help", "--render", "literal", "-o", "foo bar"]
+
+    def fake_session(command, *rest):
+        assert command == args
+        yield AsciiCastV2Header(version=2, width=80, height=24)
+        yield AsciiCastV2Event(0.01, "o", "child output")
+
+    monkeypatch.setattr("termcap.commands.exec_command.record_session", fake_session)
+    for flags in ([], ["--show-command", "--"]):
+        target = tmp_path / "example.cast"
+        result = CliRunner().invoke(main, ["exec", "--no-env-script", "-o", str(target), *flags, *args])
+        assert result.exit_code == 0
+        header, *events = read_records(str(target))
+        assert header.command is None
+        assert events[-1].event_data == "child output"
+        if flags:
+            assert "$ example --help --render literal -o 'foo bar'" in events[0].event_data
+        else:
+            assert len(events) == 1 and "foo bar" not in target.read_text()
+
+
+def test_media_cannot_overwrite_raw_recording(tmp_path):
+    source = tmp_path / "saved.cast"
+    source.write_text("keep me")
+    for args in (
+        ["exec", "-o", str(source), "--render", "gif", "--media-output", str(source), "--", "true"],
+        ["render", str(source), str(source)],
+        ["svg2gif", str(source), str(source)],
+    ):
+        result = CliRunner().invoke(main, args)
+        assert result.exit_code == 2 and "must be different" in result.output
+        assert source.read_text() == "keep me"
+
+
+def test_record_and_exec_propagate_child_errors_even_if_rendering_fails(monkeypatch, tmp_path):
+    def fail(*args, **kwargs):
+        raise RuntimeError("No browser")
+
+    monkeypatch.setattr("termcap.commands.exec_command.convert_cast_to_gif", fail)
+    target = tmp_path / "bad.cast"
+    for args in (
+        ["record", str(target), "-c", "sh -c 'echo end; exit 7'"],
+        ["exec", "--no-env-script", "-o", str(target), "--render", "gif", "--",
+         "sh", "-c", "echo end; exit 7"],
+    ):
+        result = CliRunner().invoke(main, args)
+        assert result.exit_code == 7
+        assert "end" in target.read_text()
+    assert "No browser" in result.output
+
+
+def test_demo_trim_preserves_original_pty_geometry(tmp_path):
+    from xml.etree import ElementTree
+    from termcap.parser.asciicast import read_records
+
+    target = tmp_path / "size.cast"
+    result = CliRunner().invoke(main, [
+        "demo", "-g", "80x25", "--no-env-script", "-o", str(target), "-t", "gjm8",
+        "--render", "svg", "--trim", "-c", "stty size", "-c", "echo done",
+    ])
+    assert result.exit_code == 0, result.output
+    header, *events = read_records(str(target))
+    assert (header.width, header.height) == (80, 25)
+    assert "25 80" in "".join(event.event_data for event in events)
+    svg = ElementTree.parse(target.with_suffix(".svg")).getroot()
+    assert svg.attrib["viewBox"] == "0 0 88 87"  # 11 columns, 5 rows including the cursor
+
+
+def test_demo_pause_longer_than_default_idle_limit(tmp_path):
+    from termcap.gif_converter import parse_animation_duration_ms
+    target = tmp_path / "lesson.cast"
+    result = CliRunner().invoke(main, [
+        "demo", "--no-env-script", "-o", str(target), "-c", "echo A", "-c", "echo B",
+        "--pause", "5", "--render", "svg",
+    ])
+    assert result.exit_code == 0
+    assert parse_animation_duration_ms(target.with_suffix(".svg").read_text()) >= 16000

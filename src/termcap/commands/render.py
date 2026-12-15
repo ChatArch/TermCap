@@ -3,7 +3,7 @@ from pathlib import Path
 import click
 from rich.console import Console
 
-from termcap.commands.common import get_default_settings
+from termcap.commands.common import ensure_distinct_paths, get_default_settings, trim_option
 from termcap.gif_converter import convert_cast_to_gif, convert_svg_to_gif
 from termcap.parser.asciicast import read_records
 from termcap.renderer import render_animation, render_still_frames
@@ -26,6 +26,7 @@ def register_render_command(main):
     @click.option("-m", "--min-duration", type=int, help="Minimum frame duration (ms)")
     @click.option("-M", "--max-duration", type=int, help="Maximum frame duration (ms)")
     @click.option("-s", "--still-frames", is_flag=True, help="Output still SVG frames")
+    @trim_option
     @click.option("-t", "--template", help="SVG template to use")
     @click.option(
         "--speed",
@@ -56,6 +57,7 @@ def register_render_command(main):
         min_duration,
         max_duration,
         still_frames,
+        trim,
         template,
         speed,
         fps,
@@ -77,6 +79,8 @@ def register_render_command(main):
             else:
                 output_format = "svg"
 
+        if trim and (still_frames or input_suffix != ".cast"):
+            raise click.UsageError("--trim requires a CAST input and an animated SVG or GIF output")
         if still_frames and output_format != "svg":
             raise click.UsageError("--still-frames only supports SVG output")
         if input_suffix == ".svg" and output_format != "gif":
@@ -90,6 +94,8 @@ def register_render_command(main):
             else:
                 output_path = input_path.with_suffix(f".{output_format}")
 
+        output_path = output_path.expanduser()
+        ensure_distinct_paths(input_path, output_path)
         console = Console()
         progress = lambda message: console.print(f"[cyan]•[/cyan] {message}")
         try:
@@ -115,6 +121,7 @@ def register_render_command(main):
                     min_duration=min_duration,
                     max_duration=max_duration,
                     loop_delay=loop_delay,
+                    trim=trim,
                     speed=speed,
                     fps=fps,
                     loop=loop,
@@ -154,6 +161,7 @@ def register_render_command(main):
                         min_duration,
                         max_duration,
                         loop_delay,
+                        trim=trim,
                     )
                 console.print("[bold green]✓ SVG 动画渲染完成[/bold green]")
                 click.echo(f"SVG animation: {output_path}")
